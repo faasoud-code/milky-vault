@@ -8,6 +8,7 @@ import { handleVaultProtocol, registerVaultScheme } from './protocol'
 import { openIndexDb } from './search/db'
 import { LocalEmbedder } from './search/embedder'
 import { SearchIndex } from './search/SearchIndex'
+import { setupAi } from './ai/setup'
 import { DemoVault } from './vault/demo'
 import { commitAll } from './vault/git'
 import { FileVault, type VaultSource } from './vault/service'
@@ -128,7 +129,8 @@ if (!app.requestSingleInstanceLock()) {
       new LocalEmbedder(EMBEDDING_MODEL, join(userData, 'models')),
       (status) => mainWindow?.webContents.send(IPC.searchStatus, status)
     )
-    registerIpc(source, search)
+    const ai = setupAi({ dataDir: indexDir, source, search, demo: isDemo, window: () => mainWindow })
+    registerIpc(source, search, ai)
     createWindow()
   })
 

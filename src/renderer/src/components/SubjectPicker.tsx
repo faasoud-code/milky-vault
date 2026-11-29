@@ -11,18 +11,22 @@ interface Props {
   subjects: SubjectInfo[]
   onChange(value: string): void
   autoFocus?: boolean
+  /** Shown while empty. Default: "general (vault root)". */
+  placeholder?: string
 }
 
-export function SubjectPicker({ value, subjects, onChange, autoFocus }: Props) {
+export function SubjectPicker({ value, subjects, onChange, autoFocus, placeholder }: Props) {
   const listId = useId()
-  const options = [...new Set([...subjects.map((s) => s.id).filter((s) => s !== 'general'), ...STARTER_SUBJECTS])]
+  const options = [
+    ...new Set([...subjects.map((s) => s.id).filter((s) => s !== 'general' && s !== 'inbox'), ...STARTER_SUBJECTS])
+  ]
   return (
     <>
       <input
         className="field"
         list={listId}
         value={value}
-        placeholder="general (vault root)"
+        placeholder={placeholder ?? 'general (vault root)'}
         onChange={(e) => onChange(e.target.value)}
         autoFocus={autoFocus}
         spellCheck={false}

@@ -1,0 +1,140 @@
+// Builds the AI parts (settings, usage log, provider, background queue) and answers the
+// window's AI requests. Called once from index.ts.
+import { BrowserWindow, ipcMain } from 'electron'
+import { join } from 'node:path'
+import { IPC } from '@shared/api'
+import type { AiSettings, AiSource, ChatTurn } from '@shared/ai'
+import { openAppDb } from '../appDb'
+import { INBOX_DIR } from '../config'
+import type { SearchIndex } from '../search/SearchIndex'
+import { SettingsStore } from '../settings'
+import { commitAll } from '../vault/git'
+import { moveNote } from '../vault/noteEdit'
+import type { VaultSource } from '../vault/service'
+import { AiService } from './AiService'
+import { BackgroundQueue } from './BackgroundQueue'
+import { answerQuestion } from './chat'
+import { AiError, OffProvider } from './provider'
+import { ProProvider } from './proProvider'
+import { tagNote, type TaggingDeps } from './tagging'
+
+export interface AiSetup {
+  /** Subject folder for an upload: "" (AI decides) becomes inbox/ while auto-tagging is on. */
+  uploadSubject(subject: string): string
+  /** A note was saved by the app: queue it for AI tagging (if turned on). */
+  noteSaved(id: string): void
+}
+
+const asString = (v: unknown, max = 100_000): string => String(v ?? '').slice(0, max)
+
+export function setupAi(opts: {
+  dataDir: string
+  source: VaultSource
+  search: SearchIndex
+  demo: boolean
+  window: () => BrowserWindow | null
+}): AiSetup {
+  const { source, search } = opts
+  const send = (channel: string, ...args: unknown[]) => opts.window()?.webContents.send(channel, ...args)
+
+  const db = openAppDb(join(opts.dataDir, 'app.db'))
+  const settings = new SettingsStore(join(opts.dataDir, 'settings.json'))
+  const vaultDir = source.writableDir
+
+  let ai: AiService
+  const emitStatus = () => ai.status().then((s) => send(IPC.aiStatus, s), () => undefined)
+  ai = new AiService(
+    db,
+    settings,
+    {
+      pro:
+        opts.demo || !vaultDir
+          ? new OffProvider('AI features are off in demo mode. Start the app with `vault` to use them.')
+          : new ProProvider(vaultDir, () => settings.get())
+    },
+    { status: emitStatus, usage: () => send(IPC.usageChanged) }
+  )
+
+  const deps: TaggingDeps = {
+    ai,
+    vaultDir: vaultDir ?? '',
+    search,
+    subjects: async () => (await source.getSnapshot()).subjects,
+    onMoved: (oldId, newId) => queue.rename(oldId, newId)
+  }
+  const queue = new BackgroundQueue(
+    db,
+    ai,
+    settings,
+    async (noteId) => {
+      const result = await tagNote(deps, noteId)
+      if (result) send(IPC.aiTagged, { noteId: result.movedTo ?? noteId, title: noteId, result })
+    },
+    emitStatus
+  )
+  queue.retryFailed() // finish tasks left over from last time (and retry ones that failed)
+
+  // Notice when a limit pause is over, even if nothing else happens.
+  setInterval(() => ai.activeLimit(), 60_000).unref()
+
+  // ── Requests from the window ──
+  ipcMain.handle(IPC.aiStatus, () => ai.status())
+  ipcMain.handle(IPC.aiRecheck, async () => {
+    await ai.getHealth(true)
+    queue.retryFailed()
+    return ai.status()
+  })
+  ipcMain.handle(IPC.getSettings, () => settings.get())
+  ipcMain.handle(IPC.updateSettings, (_e, changes: unknown) => {
+    const next = settings.update((changes ?? {}) as Partial<AiSettings>)
+    emitStatus()
+    return next
+  })
+  ipcMain.handle(IPC.usageSummary, (_e, src: unknown) => ai.usage.summary(src === 'api' ? 'api' : ('pro' as AiSource)))
+
+  ipcMain.handle(IPC.aiTagNote, async (_e, id: unknown) => {
+    if (!vaultDir) throw new Error('Demo mode: nothing can be changed.')
+    const result = await tagNote(deps, asString(id, 1000))
+    return result
+  })
+
+  ipcMain.handle(IPC.moveNote, async (_e, id: unknown, subject: unknown) => {
+    if (!vaultDir) throw new Error('Demo mode: nothing can be changed.')
+    const oldId = asString(id, 1000)
+    const newId = await moveNote(vaultDir, oldId, asString(subject, 200))
+    if (newId !== oldId) {
+      queue.rename(oldId, newId)
+      await commitAll(vaultDir, `Move note: ${oldId} → ${newId}`).catch(() => false)
+    }
+    return newId
+  })
+
+  const chats = new Map<string, AbortController>()
+  ipcMain.handle(IPC.chatAsk, async (event, requestId: unknown, question: unknown, history: unknown) => {
+    const id = asString(requestId, 100)
+    const controller = new AbortController()
+    chats.set(id, controller)
+    const emit = (ev: Parameters<Parameters<typeof answerQuestion>[3]>[0]) => {
+      if (!event.sender.isDestroyed()) event.sender.send(IPC.chatEvent, id, ev)
+    }
+    const turns: ChatTurn[] = (Array.isArray(history) ? history : [])
+      .slice(-10)
+      .map((t) => ({ role: t?.role === 'assistant' ? 'assistant' : 'user', text: asString(t?.text, 8000) }))
+    try {
+      await answerQuestion({ ai, search }, asString(question, 8000), turns, emit, controller.signal)
+    } catch (err) {
+      const e = err as Error
+      emit({ type: 'error', message: err instanceof AiError && err.kind === 'cancelled' ? 'Stopped.' : e.message })
+    } finally {
+      chats.delete(id)
+    }
+  })
+  ipcMain.handle(IPC.chatCancel, (_e, requestId: unknown) => chats.get(asString(requestId, 100))?.abort())
+
+  return {
+    uploadSubject: (subject) => (!subject.trim() && settings.get().autoTagUploads ? INBOX_DIR : subject),
+    noteSaved: (id) => {
+      if (settings.get().autoTagUploads && vaultDir) queue.add(id, 'tag')
+    }
+  }
+}

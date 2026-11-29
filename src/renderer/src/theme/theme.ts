@@ -16,7 +16,8 @@ export const theme = {
     panelBorder: 'rgba(170, 190, 255, 0.14)',
     panelBlur: 18, // px
     radius: 14, // px, how round the panel corners are
-    noteWidth: 460 // px, width of the note side panel
+    noteWidth: 460, // px, width of the note side panel
+    chatWidth: 430 // px, width of the AI chat panel
   },
 
   /** The 3D galaxy. */
@@ -36,6 +37,7 @@ export const theme = {
     /** Fixed colors for specific subjects (they win over the palette). */
     subjectColors: {
       investments: '#ffd27a', // gold
+      inbox: '#9aa3b8', // grey: notes waiting for the AI to file them
       general: '#dfe6ff' // pale white
     } as Record<string, string>,
     coreColor: '#ffd9a8', // warm glowing centre

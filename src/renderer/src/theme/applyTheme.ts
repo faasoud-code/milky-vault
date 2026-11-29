@@ -14,6 +14,7 @@ export function applyTheme(t: Theme): void {
     '--panel-blur': `${t.ui.panelBlur}px`,
     '--radius': `${t.ui.radius}px`,
     '--note-width': `${t.ui.noteWidth}px`,
+    '--chat-width': `${t.ui.chatWidth}px`,
     '--space': t.galaxy.background
   }
   const root = document.documentElement

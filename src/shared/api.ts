@@ -1,5 +1,6 @@
 // The contract between the window (renderer) and the Node side (main).
 // The renderer calls `window.vault.<method>()`; the preload forwards it over IPC.
+import type { AiSettings, AiSource, AiStatus, ChatEvent, ChatTurn, TaggingResult, UsageSummary } from './ai'
 import type {
   NewNoteInput,
   NoteContent,
@@ -24,6 +25,18 @@ export const IPC = {
   openExternal: 'app:openExternal',
   search: 'search:query',
   searchStatus: 'search:status',
+  moveNote: 'vault:moveNote',
+  aiStatus: 'ai:status',
+  aiRecheck: 'ai:recheck',
+  aiTagNote: 'ai:tagNote',
+  aiTagged: 'ai:tagged',
+  chatAsk: 'ai:chat',
+  chatCancel: 'ai:chatCancel',
+  chatEvent: 'ai:chatEvent',
+  usageSummary: 'usage:summary',
+  usageChanged: 'usage:changed',
+  getSettings: 'settings:get',
+  updateSettings: 'settings:update',
   /** Event from main to window: notes were added, changed or removed. */
   vaultChanged: 'vault:changed'
 } as const
@@ -52,6 +65,27 @@ export interface VaultApi {
   searchStatus(): Promise<SearchStatus>
   /** Runs `callback` whenever indexing makes progress. Returns a function that stops listening. */
   onSearchStatus(callback: (status: SearchStatus) => void): () => void
+
+  /** Moves a note to another subject folder. Returns its new id. */
+  moveNote(id: string, subject: string): Promise<string>
+
+  // ── AI (phase 4) ──
+  aiStatus(): Promise<AiStatus>
+  /** Checks again whether Claude Code is installed and logged in. */
+  aiRecheck(): Promise<AiStatus>
+  onAiStatus(callback: (status: AiStatus) => void): () => void
+  /** Tags one note with AI right now (subject suggestion, tags, summary, related links). */
+  aiTagNote(id: string): Promise<TaggingResult | null>
+  /** Fires when background tagging finished a note. */
+  onAiTagged(callback: (info: { noteId: string; title: string; result: TaggingResult }) => void): () => void
+  /** Asks the vault chat a question; the answer arrives through onChatEvent with the same requestId. */
+  chatAsk(requestId: string, question: string, history: ChatTurn[]): Promise<void>
+  chatCancel(requestId: string): Promise<void>
+  onChatEvent(callback: (requestId: string, event: ChatEvent) => void): () => void
+  usageSummary(source: AiSource): Promise<UsageSummary>
+  onUsageChanged(callback: () => void): () => void
+  getSettings(): Promise<AiSettings>
+  updateSettings(changes: Partial<AiSettings>): Promise<AiSettings>
 
   /** Opens an http(s) link in your browser. */
   openExternal(url: string): Promise<void>

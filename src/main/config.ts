@@ -39,3 +39,14 @@ export const EMBEDDING_MODEL = 'Xenova/paraphrase-multilingual-MiniLM-L12-v2'
 
 /** How similar (0 to 1) a note must be to show up as a "meaning" match. */
 export const MEANING_MIN_SCORE = 0.4
+
+// ── AI ─────────────────────────────────────────────────────────────────────
+
+/** New uploads wait here until the AI has chosen their subject (then they move to that folder). */
+export const INBOX_DIR = 'inbox'
+
+/** How much of a note the AI reads when tagging it (characters). Keeps tagging cheap. */
+export const TAGGING_EXCERPT_CHARS = 6000
+
+/** How many note pieces the chat gets up front (the AI can open more notes itself). */
+export const CHAT_EXCERPTS = 10

@@ -47,6 +47,7 @@ export class GalaxyScene {
   private selected = -1
   private calm = false
   private rightInset = 0
+  private leftInset = 0
   private hasData = false
   /** Notes already in the galaxy (null before the first load), to spot new ones. */
   private knownIds: Set<string> | null = null
@@ -176,9 +177,10 @@ export class GalaxyScene {
     this.applyCalm()
   }
 
-  /** Space covered by the note panel on the right, so the galaxy centres in what is left. */
-  setRightInset(px: number): void {
-    this.rightInset = px
+  /** Space covered by side panels (chat on the left, note on the right), so the galaxy centres in what is left. */
+  setInsets(left: number, right: number): void {
+    this.leftInset = left
+    this.rightInset = right
     this.applyViewOffset()
   }
 
@@ -280,9 +282,10 @@ export class GalaxyScene {
   }
 
   private applyViewOffset(): void {
-    // Shift the picture left by half the panel width, so the centre is in the visible part.
-    if (this.rightInset > 0) {
-      this.camera.setViewOffset(this.width, this.height, this.rightInset / 2, 0, this.width, this.height)
+    // Shift the picture by half the panel widths, so the centre is in the visible part.
+    const shift = (this.rightInset - this.leftInset) / 2
+    if (shift !== 0) {
+      this.camera.setViewOffset(this.width, this.height, shift, 0, this.width, this.height)
     } else {
       this.camera.clearViewOffset()
     }

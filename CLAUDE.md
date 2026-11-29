@@ -12,6 +12,11 @@ Python: explain changes simply, keep files small and well named, comment the "wh
   `search/` (SearchIndex: node:sqlite FTS5 + local embeddings via @huggingface/transformers, model in
   config.ts; vectors brute-forced in memory, fused with RRF in ranking.ts; db.ts SCHEMA_VERSION bump = rebuild).
   Index synced on every getSnapshot. Index at userData/index.db (override with MILKY_DATA_DIR for tests).
+  `ai/`: every AI call goes through `AiService.run()` (provider.ts = the contract; proProvider.ts + claudeCli.ts =
+  Claude Code backend, locked down with --tools/--restricted/--strict-mcp-config/dontAsk, API keys stripped,
+  init event verified). Prompts only in `prompts.ts`. Usage log + background queue + limit pause in
+  userData/app.db (appDb.ts: append-only migrations, never drop). Settings in userData/settings.json.
+  Uploads with empty subject go to inbox/ and the tagging task moves them. Phase 5 adds an API provider.
   `FileVault` and `DemoVault` both implement `VaultSource`. Git commands are serialized in `git.ts`.
   The watcher sends `vault:changed`; the renderer reloads the snapshot and new ids get the birth animation.
 - `src/preload/index.ts` - exposes `window.vault` (exactly `VaultApi`). Renderer is sandboxed, no Node.
@@ -21,7 +26,7 @@ Python: explain changes simply, keep files small and well named, comment the "wh
   - `galaxy/` - engine. `GalaxyScene.ts` (camera, input, loop) composes `layers/*` (each implements `Layer`).
     `layout.ts` is pure math (tested). One shared point shader in `shaders.ts`.
   - `hud/` overlay widgets, `panels/` side panels, `upload/` drop/upload/quick note, `search/` Ctrl+K palette,
-    `components/` shared UI, `lib/` hooks.
+    `chat/` AI chat, `ai/` usage badge/page + notices (useAi hook), `settings/`, `components/` shared UI, `lib/` hooks.
 - `tests/` - vitest unit tests for pure logic.
 - `scripts/install-launcher.sh` writes `~/.local/bin/vault` + `.desktop` entry; `make-icon.py` makes the icon.
 
@@ -37,14 +42,16 @@ Python: explain changes simply, keep files small and well named, comment the "wh
   `MILKY_SCREENSHOT=/path/shot.png [MILKY_DEMO=1] [MILKY_VAULT_DIR=...] [MILKY_SCREENSHOT_SELECT=<note id>]`
   `[MILKY_SCREENSHOT_EVAL="__dropFiles([...])" | "__quickNote()" | "window.vault.importFiles([...])"] npx electron .`
   (after `npm run build`). Test against a scratch vault via `MILKY_VAULT_DIR` + `MILKY_DATA_DIR`, never the real
-  `~/vault` or `~/.config/milky-vault/index.db`. `__search()` opens the search box.
+  `~/vault` or `~/.config/milky-vault/index.db`. `__search()` opens the search box; `__chat('question')`,
+  `__usage()`, `__settings()` too. Real AI tests use the user's Pro limits: keep them few and use haiku.
+  AI unit tests use a FakeProvider and recorded Claude Code output in tests/fixtures/claude-*.
 - Check: `npm test && npm run typecheck && npm run build`.
 
 ## Build phases (owner approves each before the next)
 1. skeleton + `vault` command + galaxy of existing notes  ← done
 2. upload + note storage + star-birth animation (+ quick note Ctrl+N, live watcher)  ← done
 3. search (no AI): words + local meaning model  ← done
-4. AI provider layer (Claude Code `claude -p`, Pro plan) + usage tracker + tagging/summaries + chat
+4. AI provider layer (Claude Code `claude -p`, Pro plan) + usage tracker + tagging/summaries + chat  ← done
 5. optional Anthropic API backend + dollar cost tracking + budget
 6. study tools + investments section
 7. settings screen/theme + CUSTOMIZING.md

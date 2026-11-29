@@ -23,7 +23,8 @@ with [Obsidian](https://obsidian.md), and versioned with Git so nothing is ever 
 | 📥 | Drag & drop upload (PDF, Word, Markdown, text, images), quick notes, star-birth animation | ✅ Phase 2 |
 | 🔄 | Live galaxy: notes added anywhere (Obsidian, an editor) appear instantly; every change saved to Git | ✅ Phase 2 |
 | 🔎 | Instant search (`Ctrl+K`) by words *and* by meaning, fully offline, results light up in the galaxy | ✅ Phase 3 |
-| 🤖 | AI tagging, summaries and chat with your vault (Claude Pro via Claude Code) | 🔜 Phase 4 |
+| 🤖 | AI files uploads (subject, tags, summary, related links) and a chat that answers from *your* notes with sources | ✅ Phase 4 |
+| 📊 | Usage tracker: requests, Pro limit windows, what used the most; AI pauses itself at your limit | ✅ Phase 4 |
 | 💳 | Optional Anthropic API backend with a cost tracker and budget | 🔜 Phase 5 |
 | 📚 | Flashcards, quizzes and an investments notebook | 🔜 Phase 6 |
 | ⚙️ | Settings screen and an easy customizing guide | 🔜 Phase 7 |
@@ -47,6 +48,7 @@ vault                      # opens the app (first run creates ~/vault)
 | Do this | To |
 |---|---|
 | `Ctrl+K` | Search (by words and by meaning) |
+| `Ctrl+J` | Ask the AI about your notes |
 | Drag files onto the window | Upload them (or press **Upload** / `Ctrl+O`) |
 | `Ctrl+N` | Write a quick note |
 | Drag / scroll | Rotate / zoom the galaxy |
@@ -85,6 +87,18 @@ The search index lives outside the vault in `~/.config/milky-vault/` (`index.db`
 multilingual model for meaning search, ~130 MB, downloaded once). It is only a cache: delete it
 and it rebuilds itself.
 
+## 🤖 AI and privacy
+
+By default all AI goes through your **Claude Pro plan** via the installed
+[Claude Code](https://claude.com/claude-code) CLI (`claude -p`), so it costs nothing extra.
+It runs locked down inside `~/vault`: only the read-only tools Read/Grep/Glob, no shell, no web,
+no edits, no plug-ins, sessions not saved, and any `ANTHROPIC_API_KEY` is removed so it can never
+bill an API account by accident. The app itself writes the notes; Claude only returns text or JSON.
+
+Background work (tagging uploads) uses a light model and runs one task at a time with a pause
+button. Every AI call is logged in `~/.config/milky-vault/app.db` for the usage page. When your
+Pro limit is reached, AI features pause until the reset time Claude Code reports.
+
 ---
 
 ## 🛠️ For developers
@@ -98,6 +112,7 @@ milky-vault/
 │   │   ├── vault/           reading notes, links, watcher, Git, first-run setup, demo data
 │   │   ├── import/          uploads: PDF/Word text extraction, saving notes and originals
 │   │   ├── search/          SQLite full-text index + local meaning model (no AI costs)
+│   │   ├── ai/              AI provider layer, Claude Code backend, usage log, queue, prompts
 │   │   ├── config.ts        vault location and folder rules
 │   │   └── ipc.ts           what the window is allowed to ask for
 │   ├── preload/             safe bridge: exposes window.vault
@@ -108,6 +123,9 @@ milky-vault/
 │   │   ├── panels/          side panels (note reader)
 │   │   ├── upload/          drop overlay, upload dialog, quick note
 │   │   ├── search/          the Ctrl+K search box
+│   │   ├── chat/            the AI chat panel
+│   │   ├── ai/              usage badge, usage page, AI notices
+│   │   ├── settings/        settings window
 │   │   ├── components/      shared pieces (pop-up window, subject picker)
 │   │   ├── theme/           ⭐ theme.ts: every colour, size and speed
 │   │   └── styles/          CSS (uses the theme's variables)

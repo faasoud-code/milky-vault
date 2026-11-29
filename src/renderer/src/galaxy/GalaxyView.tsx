@@ -11,7 +11,8 @@ interface Props {
   subjects: SubjectInfo[]
   selectedId: string | null
   calm: boolean
-  /** Pixels covered by the note panel on the right. */
+  /** Pixels covered by side panels (chat left, note right). */
+  leftInset: number
   rightInset: number
   /** Stars to light up (search results). */
   markedIds?: string[]
@@ -27,6 +28,7 @@ export function GalaxyView({
   subjects,
   selectedId,
   calm,
+  leftInset,
   rightInset,
   markedIds,
   onSelect,
@@ -72,7 +74,7 @@ export function GalaxyView({
   useEffect(() => sceneRef.current?.select(selectedId), [selectedId])
   useEffect(() => sceneRef.current?.setCalm(calm), [calm])
   useEffect(() => sceneRef.current?.setMarked(markedIds ?? []), [markedIds])
-  useEffect(() => sceneRef.current?.setRightInset(rightInset), [rightInset])
+  useEffect(() => sceneRef.current?.setInsets(leftInset, rightInset), [leftInset, rightInset])
 
   const hovered = hoverId ? notesRef.current.find((n) => n.id === hoverId) : undefined
   const subjectName = hovered ? subjects.find((s) => s.id === hovered.subject)?.name : undefined

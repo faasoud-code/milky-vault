@@ -229,6 +229,72 @@ export class SearchIndex {
     })
   }
 
+  /**
+   * The most relevant pieces of notes for a question (for the AI chat): pieces close in meaning,
+   * plus the best piece of each note that contains the words. At most `perNote` pieces per note.
+   */
+  async retrieve(query: string, limit = 10, perNote = 3): Promise<Array<{ id: string; title: string; text: string }>> {
+    const scores = new Map<string, number>() // "noteId#idx" -> points
+    const K = 60
+    const addRanked = (keys: string[], weight: number) =>
+      keys.forEach((key, rank) => scores.set(key, (scores.get(key) ?? 0) + weight / (K + rank)))
+
+    // By meaning: rank every piece.
+    if (this.embedder && this.vectors.size > 0 && query.trim().length >= 3) {
+      const [q] = await this.embedder.embed([query.trim()]).catch(() => [undefined])
+      if (q) {
+        const all: Array<{ key: string; score: number }> = []
+        for (const [id, entry] of this.vectors) {
+          entry.vectors.forEach((v, i) => all.push({ key: `${id}#${entry.idx[i]}`, score: similarity(q, v) }))
+        }
+        all.sort((a, b) => b.score - a.score)
+        addRanked(
+          all.filter((a) => a.score >= MEANING_MIN_SCORE * 0.8).slice(0, 40).map((a) => a.key),
+          1
+        )
+      }
+    }
+
+    // By words: for each matching note, the piece that contains the most of the words.
+    const terms = searchTerms(query)
+    const pieces = this.db.prepare('SELECT idx, text FROM chunks WHERE note_id = ? ORDER BY idx')
+    const wordKeys = this.searchWords(query)
+      .slice(0, 15)
+      .map((hit) => {
+        const rows = pieces.all(hit.id) as Array<{ idx: number; text: string }>
+        let best = rows[0]
+        let bestCount = -1
+        for (const row of rows) {
+          const lower = row.text.toLowerCase()
+          const count = terms.filter((t) => lower.includes(t)).length
+          if (count > bestCount) {
+            best = row
+            bestCount = count
+          }
+        }
+        return best ? `${hit.id}#${best.idx}` : null
+      })
+      .filter((k): k is string => !!k)
+    addRanked(wordKeys, 1)
+
+    const perNoteCount = new Map<string, number>()
+    const chosen: Array<{ id: string; title: string; text: string }> = []
+    const getText = this.db.prepare('SELECT text FROM chunks WHERE note_id = ? AND idx = ?')
+    for (const [key] of [...scores.entries()].sort((a, b) => b[1] - a[1])) {
+      if (chosen.length >= limit) break
+      const cut = key.lastIndexOf('#')
+      const id = key.slice(0, cut)
+      const count = perNoteCount.get(id) ?? 0
+      const info = this.info.get(id)
+      if (count >= perNote || !info) continue
+      const row = getText.get(id, Number(key.slice(cut + 1))) as { text: string } | undefined
+      if (!row) continue
+      perNoteCount.set(id, count + 1)
+      chosen.push({ id, title: info.title, text: row.text.split('\n').slice(1).join('\n') || row.text })
+    }
+    return chosen
+  }
+
   // ── Status ────────────────────────────────────────────────────────────────
 
   private countEmbedded(): number {

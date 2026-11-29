@@ -2,7 +2,14 @@
 // Each piece is its own component, so features can be added or removed easily.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { UploadCandidate, UploadResult, VaultSnapshot } from '@shared/types'
+import { AiNotice } from './ai/AiNotice'
+import { UsageBadge } from './ai/UsageBadge'
+import { UsagePage } from './ai/UsagePage'
+import { useAi } from './ai/useAi'
+import { ChatPanel } from './chat/ChatPanel'
+import { useChat } from './chat/useChat'
 import type { GalaxyScene } from './galaxy/GalaxyScene'
+import { SettingsDialog } from './settings/SettingsDialog'
 import { GalaxyView } from './galaxy/GalaxyView'
 import { ActionButtons } from './hud/ActionButtons'
 import { EmptyHint } from './hud/EmptyHint'
@@ -32,8 +39,27 @@ export function App() {
   const [quickNoteOpen, setQuickNoteOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [markedIds, setMarkedIds] = useState<string[]>([])
+  const [chatOpen, setChatOpen] = usePersistentState('chatOpen', false)
+  const [usageOpen, setUsageOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const { toasts, push: toast, dismiss } = useToasts()
   const knownIds = useRef<Set<string> | null>(null)
+  const ai = useAi()
+  const chat = useChat()
+
+  // A background tagging job finished: say what the AI did.
+  useEffect(
+    () =>
+      window.vault.onAiTagged(({ noteId, result }) => {
+        const where = result.movedTo ? ` → filed under ${result.subject}` : ''
+        toast({
+          text: `✨ Tagged${where}: ${result.tags.slice(0, 3).map((t) => '#' + t).join(' ')}`,
+          tone: 'success',
+          action: { label: 'Open', run: () => setSelectedId(noteId) }
+        })
+      }),
+    [toast]
+  )
 
   // Load the vault, and reload whenever it changes on disk (from this app or anywhere else).
   const reload = useCallback(async () => {
@@ -104,10 +130,16 @@ export function App() {
     w.__dropFiles = onDroppedFiles
     w.__quickNote = openQuickNote
     w.__search = () => setSearchOpen(true)
-  }, [onDroppedFiles, openQuickNote])
+    w.__chat = (q?: string) => {
+      setChatOpen(true)
+      if (q) chat.ask(q)
+    }
+    w.__usage = () => setUsageOpen(true)
+    w.__settings = () => setSettingsOpen(true)
+  }, [onDroppedFiles, openQuickNote, chat, setChatOpen])
 
-  // Keyboard: Esc closes the note, F shows fps, Ctrl+K search, Ctrl+N new note, Ctrl+O upload.
-  const modalOpen = !!uploadFiles || quickNoteOpen || searchOpen
+  // Keyboard: Esc closes the note, F shows fps, Ctrl+K search, Ctrl+J chat, Ctrl+N new note, Ctrl+O upload.
+  const modalOpen = !!uploadFiles || quickNoteOpen || searchOpen || usageOpen || settingsOpen
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (modalOpen) return
@@ -115,6 +147,11 @@ export function App() {
       if (e.ctrlKey && key === 'k') {
         e.preventDefault()
         setSearchOpen(true)
+        return
+      }
+      if (e.ctrlKey && key === 'j') {
+        e.preventDefault()
+        setChatOpen(!chatOpen)
         return
       }
       if (e.ctrlKey && key === 'n') {
@@ -133,7 +170,7 @@ export function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [modalOpen, openQuickNote, openUpload])
+  }, [modalOpen, openQuickNote, openUpload, chatOpen, setChatOpen])
 
   // Subject colors are known once the galaxy is built.
   const onReady = useCallback((s: GalaxyScene) => setScene(s), [])
@@ -145,6 +182,7 @@ export function App() {
   const subjects = snapshot?.subjects ?? []
   const panelOpen = !!selectedId
   const inset = panelOpen ? theme.ui.noteWidth + 32 : 0
+  const leftInset = chatOpen ? theme.ui.chatWidth + 32 : 0
 
   return (
     <div className="app">
@@ -154,6 +192,7 @@ export function App() {
         subjects={subjects}
         selectedId={selectedId}
         calm={calm}
+        leftInset={leftInset}
         rightInset={inset}
         markedIds={markedIds}
         onSelect={setSelectedId}
@@ -176,8 +215,32 @@ export function App() {
           onUpload={openUpload}
           onNewNote={openQuickNote}
           onSearch={() => setSearchOpen(true)}
+          onChat={() => setChatOpen(!chatOpen)}
+          onSettings={() => setSettingsOpen(true)}
         />
       </div>
+
+      <div className="hud hud--bottom-left" style={{ left: chatOpen ? leftInset : undefined }}>
+        <UsageBadge status={ai.status} usage={ai.usage} onOpen={() => setUsageOpen(true)} />
+      </div>
+
+      {!demo && <AiNotice status={ai.status} onRecheck={ai.recheck} />}
+
+      {chatOpen && (
+        <ChatPanel
+          messages={chat.messages}
+          busy={chat.busy}
+          notes={notes}
+          aiStatus={ai.status}
+          aiReady={ai.ready}
+          colorOf={colorOf}
+          onAsk={chat.ask}
+          onStop={chat.stop}
+          onClear={chat.clear}
+          onOpenNote={setSelectedId}
+          onClose={() => setChatOpen(false)}
+        />
+      )}
 
       {snapshot && notes.length <= 1 && !panelOpen && <EmptyHint vaultPath={snapshot.vaultPath} />}
 
@@ -188,9 +251,11 @@ export function App() {
           notes={notes}
           subjects={subjects}
           colorOf={colorOf}
-          canOpenFiles={!demo}
+          canEdit={!demo}
+          aiReady={ai.ready}
           onOpenNote={setSelectedId}
           onClose={() => setSelectedId(null)}
+          notify={(text, tone) => toast({ text, tone })}
         />
       )}
 
@@ -199,6 +264,7 @@ export function App() {
 
       {uploadFiles && (
         <UploadDialog
+          aiFiles={!!ai.settings?.autoTagUploads}
           candidates={uploadFiles}
           subjects={subjects}
           onClose={() => setUploadFiles(null)}
@@ -216,6 +282,23 @@ export function App() {
             setSelectedId(id)
           }}
           onClose={() => setSearchOpen(false)}
+        />
+      )}
+      {usageOpen && (
+        <UsagePage
+          status={ai.status}
+          usage={ai.usage}
+          settings={ai.settings}
+          onUpdateSettings={ai.updateSettings}
+          onClose={() => setUsageOpen(false)}
+        />
+      )}
+      {settingsOpen && ai.settings && (
+        <SettingsDialog
+          settings={ai.settings}
+          status={ai.status}
+          onChange={ai.updateSettings}
+          onClose={() => setSettingsOpen(false)}
         />
       )}
       {quickNoteOpen && (

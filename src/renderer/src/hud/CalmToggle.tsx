@@ -14,7 +14,7 @@ export function CalmToggle({ calm, onChange }: Props) {
       <span className="pill__icon" aria-hidden>
         {calm ? '◐' : '○'}
       </span>
-      Calm
+      <span className="pill__label">Calm</span>
     </button>
   )
 }

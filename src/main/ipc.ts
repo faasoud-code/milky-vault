@@ -15,7 +15,15 @@ function writableDir(source: VaultSource): string {
 
 const asString = (v: unknown, max = 100_000): string => String(v ?? '').slice(0, max)
 
-export function registerIpc(source: VaultSource, search: SearchIndex): void {
+/** Optional hooks so other parts (the AI) can react to new notes. */
+export interface VaultHooks {
+  /** May change the subject an upload is saved under (e.g. "" -> "inbox" for AI filing). */
+  uploadSubject?(subject: string): string
+  /** A note was created by the app. */
+  noteSaved?(id: string): void
+}
+
+export function registerIpc(source: VaultSource, search: SearchIndex, hooks: VaultHooks = {}): void {
   ipcMain.handle(IPC.getSnapshot, async () => {
     const snapshot = await source.getSnapshot()
     search.sync(snapshot.notes) // keep the search index up to date (in the background)
@@ -59,12 +67,14 @@ export function registerIpc(source: VaultSource, search: SearchIndex): void {
 
   ipcMain.handle(IPC.importFiles, (_e, items: unknown) => {
     const dir = writableDir(source)
-    const list: UploadItem[] = (Array.isArray(items) ? items : []).slice(0, 500).map((i) => ({
-      path: asString(i?.path, 4096),
-      title: asString(i?.title, 300),
-      subject: asString(i?.subject, 200)
-    }))
-    return importFiles(dir, list)
+    const list: UploadItem[] = (Array.isArray(items) ? items : []).slice(0, 500).map((i) => {
+      const subject = asString(i?.subject, 200)
+      return { path: asString(i?.path, 4096), title: asString(i?.title, 300), subject: hooks.uploadSubject?.(subject) ?? subject }
+    })
+    return importFiles(dir, list).then((results) => {
+      for (const r of results) if (r.ok && r.noteId) hooks.noteSaved?.(r.noteId)
+      return results
+    })
   })
 
   ipcMain.handle(IPC.createNote, (_e, input: unknown) => {
@@ -75,6 +85,9 @@ export function registerIpc(source: VaultSource, search: SearchIndex): void {
       subject: asString(i.subject, 200),
       body: asString(i.body, 2_000_000),
       tags: Array.isArray(i.tags) ? i.tags.slice(0, 50).map((t) => asString(t, 60)) : []
+    }).then((id) => {
+      hooks.noteSaved?.(id)
+      return id
     })
   })
 

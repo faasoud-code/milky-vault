@@ -20,6 +20,8 @@ interface Row extends UploadCandidate {
 }
 
 interface Props {
+  /** When true, an empty subject means "let the AI choose". */
+  aiFiles: boolean
   candidates: UploadCandidate[]
   subjects: SubjectInfo[]
   onClose(): void
@@ -27,7 +29,8 @@ interface Props {
   onImported(results: UploadResult[]): void
 }
 
-export function UploadDialog({ candidates, subjects, onClose, onImported }: Props) {
+export function UploadDialog({ aiFiles, candidates, subjects, onClose, onImported }: Props) {
+  const emptyLabel = aiFiles ? '✨ AI decides' : undefined
   const [lastSubject, setLastSubject] = usePersistentState('lastSubject', '')
   const [rows, setRows] = useState<Row[]>(() =>
     candidates.map((c) => ({ ...c, title: c.suggestedTitle, subject: lastSubject }))
@@ -86,7 +89,11 @@ export function UploadDialog({ candidates, subjects, onClose, onImported }: Prop
       width={720}
       footer={
         <>
-          <span className="muted modal__hint">Originals are kept in vault/files. Text becomes a Markdown note.</span>
+          <span className="muted modal__hint">
+            {aiFiles
+              ? 'Leave the subject empty and the AI files it, with tags and a summary.'
+              : 'Originals are kept in vault/files. Text becomes a Markdown note.'}
+          </span>
           <button className="button" onClick={onClose} disabled={busy}>
             Cancel
           </button>
@@ -99,7 +106,7 @@ export function UploadDialog({ candidates, subjects, onClose, onImported }: Prop
       {supported.length > 1 && (
         <label className="upload-all">
           <span>Subject for all</span>
-          <SubjectPicker value={rows[0]?.subject ?? ''} subjects={subjects} onChange={setAllSubjects} />
+          <SubjectPicker value={rows[0]?.subject ?? ''} subjects={subjects} onChange={setAllSubjects} placeholder={emptyLabel} />
         </label>
       )}
       <ul className="upload-list">
@@ -120,7 +127,12 @@ export function UploadDialog({ candidates, subjects, onClose, onImported }: Prop
                     placeholder="Title"
                     onChange={(e) => update(i, { title: e.target.value })}
                   />
-                  <SubjectPicker value={row.subject} subjects={subjects} onChange={(subject) => update(i, { subject })} />
+                  <SubjectPicker
+                    value={row.subject}
+                    subjects={subjects}
+                    onChange={(subject) => update(i, { subject })}
+                    placeholder={emptyLabel}
+                  />
                 </div>
               ) : (
                 <p className="muted">This file type can't be added (PDF, Word .docx, Markdown, text and images can).</p>

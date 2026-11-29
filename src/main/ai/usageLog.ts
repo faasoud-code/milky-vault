@@ -1,0 +1,106 @@
+// Every AI call is written down here (time, Pro or API, model, feature, tokens, cost),
+// so the usage badge and the Usage page always know exactly what you used.
+import type { DatabaseSync } from 'node:sqlite'
+import type { AiFeature, AiSource, UsageRecord, UsageSummary } from '@shared/ai'
+
+/** Start of today, of this week (Monday) and of this month, in your local time. */
+export function periodStarts(now = new Date()): { today: number; week: number; month: number } {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const week = new Date(today)
+  week.setDate(today.getDate() - ((today.getDay() + 6) % 7)) // back to Monday
+  const month = new Date(now.getFullYear(), now.getMonth(), 1)
+  return { today: today.getTime(), week: week.getTime(), month: month.getTime() }
+}
+
+interface Row {
+  time: number
+  backend: string
+  model: string
+  feature: string
+  input_tokens: number
+  output_tokens: number
+  cache_read_tokens: number
+  cache_write_tokens: number
+  cost_usd: number
+  api_equivalent_usd: number
+  ok: number
+  error: string | null
+}
+
+const toRecord = (r: Row): UsageRecord => ({
+  time: r.time,
+  backend: r.backend as AiSource,
+  model: r.model,
+  feature: r.feature as AiFeature,
+  inputTokens: r.input_tokens,
+  outputTokens: r.output_tokens,
+  cacheReadTokens: r.cache_read_tokens,
+  cacheWriteTokens: r.cache_write_tokens,
+  costUsd: r.cost_usd,
+  apiEquivalentUsd: r.api_equivalent_usd,
+  ok: r.ok === 1,
+  error: r.error ?? undefined
+})
+
+export class UsageLog {
+  constructor(private db: DatabaseSync) {}
+
+  record(r: UsageRecord): void {
+    this.db
+      .prepare(
+        `INSERT INTO usage (time, backend, model, feature, input_tokens, output_tokens, cache_read_tokens,
+          cache_write_tokens, cost_usd, api_equivalent_usd, ok, error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        r.time,
+        r.backend,
+        r.model,
+        r.feature,
+        r.inputTokens,
+        r.outputTokens,
+        r.cacheReadTokens,
+        r.cacheWriteTokens,
+        r.costUsd,
+        r.apiEquivalentUsd,
+        r.ok ? 1 : 0,
+        r.error ?? null
+      )
+  }
+
+  /** Totals for one backend ('pro' or 'api'). Only successful requests count as requests. */
+  summary(backend: AiSource, now = new Date()): UsageSummary {
+    const starts = periodStarts(now)
+    const totals = (since: number) => {
+      const row = this.db
+        .prepare(
+          `SELECT COUNT(*) AS requests, COALESCE(SUM(cost_usd), 0) AS cost,
+             COALESCE(SUM(input_tokens + output_tokens + cache_read_tokens + cache_write_tokens), 0) AS tokens
+           FROM usage WHERE backend = ? AND ok = 1 AND time >= ?`
+        )
+        .get(backend, since) as { requests: number; cost: number; tokens: number }
+      return { requests: row.requests, costUsd: row.cost, tokens: row.tokens }
+    }
+    const byFeature = (since: number) =>
+      (
+        this.db
+          .prepare(
+            `SELECT feature, COUNT(*) AS requests,
+               COALESCE(SUM(input_tokens + output_tokens + cache_read_tokens + cache_write_tokens), 0) AS tokens
+             FROM usage WHERE backend = ? AND ok = 1 AND time >= ? GROUP BY feature ORDER BY requests DESC`
+          )
+          .all(backend, since) as Array<{ feature: AiFeature; requests: number; tokens: number }>
+      ).map((r) => ({ feature: r.feature, requests: r.requests, tokens: r.tokens }))
+    const recent = (
+      this.db.prepare('SELECT * FROM usage WHERE backend = ? ORDER BY time DESC LIMIT 15').all(backend) as unknown as Row[]
+    ).map(toRecord)
+
+    return {
+      today: totals(starts.today),
+      week: totals(starts.week),
+      month: totals(starts.month),
+      byFeatureToday: byFeature(starts.today),
+      byFeatureWeek: byFeature(starts.week),
+      recent
+    }
+  }
+}
