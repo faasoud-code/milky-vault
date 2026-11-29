@@ -15,6 +15,8 @@ import { scanVault, toMeta } from './scanner'
 export interface VaultSource {
   getSnapshot(): Promise<VaultSnapshot>
   readNote(id: string): Promise<NoteContent>
+  /** The note file's full text (frontmatter included), for the search index. */
+  readRaw(id: string): Promise<string>
   /** Absolute file path of a note, or null if it is not a real file. */
   notePath(id: string): string | null
   /** Absolute path of any file inside the vault (e.g. "files/a.pdf"), or null. */
@@ -68,10 +70,14 @@ export class FileVault implements VaultSource {
     return this.filePath(id)
   }
 
-  async readNote(id: string): Promise<NoteContent> {
+  async readRaw(id: string): Promise<string> {
     const path = this.notePath(id)
     if (!path) throw new Error(`Not a note in the vault: ${id}`)
-    const raw = await readFile(path, 'utf8')
+    return readFile(path, 'utf8')
+  }
+
+  async readNote(id: string): Promise<NoteContent> {
+    const raw = await this.readRaw(id)
     const parsed = parseNote(id, raw)
     const meta = toMeta(parsed, 0, 0, this.resolver)
     const body = rewriteRelativeImages(stripTitleHeading(parsed.body, parsed.title), id, VAULT_IMAGE_PREFIX)

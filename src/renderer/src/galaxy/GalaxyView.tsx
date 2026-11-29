@@ -13,13 +13,26 @@ interface Props {
   calm: boolean
   /** Pixels covered by the note panel on the right. */
   rightInset: number
+  /** Stars to light up (search results). */
+  markedIds?: string[]
   onSelect(id: string): void
   onFps?(fps: number): void
   /** Gives the parent access to the engine (e.g. for subject colors). */
   onReady?(scene: GalaxyScene): void
 }
 
-export function GalaxyView({ ready, notes, subjects, selectedId, calm, rightInset, onSelect, onFps, onReady }: Props) {
+export function GalaxyView({
+  ready,
+  notes,
+  subjects,
+  selectedId,
+  calm,
+  rightInset,
+  markedIds,
+  onSelect,
+  onFps,
+  onReady
+}: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const labelRef = useRef<HTMLDivElement>(null)
   const sceneRef = useRef<GalaxyScene | null>(null)
@@ -58,6 +71,7 @@ export function GalaxyView({ ready, notes, subjects, selectedId, calm, rightInse
 
   useEffect(() => sceneRef.current?.select(selectedId), [selectedId])
   useEffect(() => sceneRef.current?.setCalm(calm), [calm])
+  useEffect(() => sceneRef.current?.setMarked(markedIds ?? []), [markedIds])
   useEffect(() => sceneRef.current?.setRightInset(rightInset), [rightInset])
 
   const hovered = hoverId ? notesRef.current.find((n) => n.id === hoverId) : undefined

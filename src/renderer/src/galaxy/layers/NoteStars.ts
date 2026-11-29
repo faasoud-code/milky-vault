@@ -48,6 +48,14 @@ export class NoteStars implements Layer {
     this.material.uniforms.uSelected.value = index
   }
 
+  /** Lights up these stars (e.g. search results); all others go back to normal. */
+  setMarked(indices: number[]): void {
+    const attr = this.object.geometry.getAttribute('aMark') as THREE.BufferAttribute
+    ;(attr.array as Float32Array).fill(0)
+    for (const i of indices) attr.setX(i, 1)
+    attr.needsUpdate = true
+  }
+
   /** Makes star `index` flash as if it was just born (used in phase 2). */
   setBorn(index: number, time: number): void {
     const attr = this.object.geometry.getAttribute('aBorn') as THREE.BufferAttribute

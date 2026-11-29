@@ -16,6 +16,7 @@ const vertexShader = /* glsl */ `
   attribute float aPhase;   // 0..1, makes each star twinkle at its own rhythm
   attribute float aIndex;
   attribute float aBorn;    // time (uTime seconds) the star was born, or -1000
+  attribute float aMark;    // 1 = lit up (e.g. a search result), 0 = normal
   varying vec3 vColor;
   varying float vBright;
   varying float vFlash;
@@ -46,6 +47,7 @@ const vertexShader = /* glsl */ `
     vec4 mv = modelViewMatrix * vec4(pos, 1.0);
     float twinkle = 1.0 + uTwinkle * sin(uTime * (0.6 + aPhase * 1.8) + aPhase * 40.0);
     float focus = (abs(aIndex - uHover) < 0.5 || abs(aIndex - uSelected) < 0.5) ? 1.9 : 1.0;
+    focus = max(focus, 1.0 + aMark * (0.7 + 0.25 * sin(uTime * 3.0 + aPhase * 6.28))); // search results pulse
 
     float size = aSize * uSizeScale * focus * twinkle * (1.0 + flash * 5.0);
     gl_PointSize = max(uMinSize, size * uPixelRatio * (300.0 / -mv.z));
@@ -123,5 +125,6 @@ export function createPointGeometry(a: PointArrays): THREE.BufferGeometry {
   for (let i = 0; i < count; i++) index[i] = i
   geometry.setAttribute('aIndex', new THREE.BufferAttribute(index, 1))
   geometry.setAttribute('aBorn', new THREE.BufferAttribute(a.born ?? new Float32Array(count).fill(-1000), 1))
+  geometry.setAttribute('aMark', new THREE.BufferAttribute(new Float32Array(count), 1))
   return geometry
 }

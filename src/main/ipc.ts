@@ -5,6 +5,7 @@ import { IPC } from '@shared/api'
 import type { NewNoteInput, UploadItem } from '@shared/types'
 import { UPLOAD_FILTERS } from './import/fileTypes'
 import { createNote, importFiles, inspectFiles } from './import/importer'
+import type { SearchIndex } from './search/SearchIndex'
 import type { VaultSource } from './vault/service'
 
 function writableDir(source: VaultSource): string {
@@ -14,8 +15,15 @@ function writableDir(source: VaultSource): string {
 
 const asString = (v: unknown, max = 100_000): string => String(v ?? '').slice(0, max)
 
-export function registerIpc(source: VaultSource): void {
-  ipcMain.handle(IPC.getSnapshot, () => source.getSnapshot())
+export function registerIpc(source: VaultSource, search: SearchIndex): void {
+  ipcMain.handle(IPC.getSnapshot, async () => {
+    const snapshot = await source.getSnapshot()
+    search.sync(snapshot.notes) // keep the search index up to date (in the background)
+    return snapshot
+  })
+
+  ipcMain.handle(IPC.search, (_e, query: unknown) => search.search(asString(query, 500)))
+  ipcMain.handle(IPC.searchStatus, () => search.status())
 
   ipcMain.handle(IPC.readNote, (_e, id: unknown) => source.readNote(asString(id)))
 

@@ -14,6 +14,13 @@ const api: VaultApi = {
   importFiles: (items) => ipcRenderer.invoke(IPC.importFiles, items),
   createNote: (input) => ipcRenderer.invoke(IPC.createNote, input),
   openExternal: (url) => ipcRenderer.invoke(IPC.openExternal, url),
+  search: (query) => ipcRenderer.invoke(IPC.search, query),
+  searchStatus: () => ipcRenderer.invoke(IPC.searchStatus),
+  onSearchStatus: (callback) => {
+    const listener = (_e: Electron.IpcRendererEvent, status: Parameters<typeof callback>[0]) => callback(status)
+    ipcRenderer.on(IPC.searchStatus, listener)
+    return () => ipcRenderer.removeListener(IPC.searchStatus, listener)
+  },
   onVaultChanged: (callback) => {
     const listener = () => callback()
     ipcRenderer.on(IPC.vaultChanged, listener)

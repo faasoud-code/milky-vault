@@ -1,10 +1,13 @@
 // The app's starting point (the Node side). Opens the window and connects it to the vault.
 import { app, BrowserWindow, shell } from 'electron'
 import { join } from 'node:path'
-import { VAULT_DIR } from './config'
+import { EMBEDDING_MODEL, VAULT_DIR } from './config'
 import { maybeTakeScreenshot } from './devScreenshot'
 import { registerIpc } from './ipc'
 import { handleVaultProtocol, registerVaultScheme } from './protocol'
+import { openIndexDb } from './search/db'
+import { LocalEmbedder } from './search/embedder'
+import { SearchIndex } from './search/SearchIndex'
 import { DemoVault } from './vault/demo'
 import { commitAll } from './vault/git'
 import { FileVault, type VaultSource } from './vault/service'
@@ -114,7 +117,18 @@ if (!app.requestSingleInstanceLock()) {
       startWatching(VAULT_DIR)
     }
     handleVaultProtocol(source.writableDir)
-    registerIpc(source)
+
+    // Search index: ~/.config/milky-vault/index.db (demo mode keeps it in memory only).
+    // MILKY_DATA_DIR lets test runs keep their own index, away from your real one.
+    const userData = app.getPath('userData')
+    const indexDir = process.env.MILKY_DATA_DIR || userData
+    const search = new SearchIndex(
+      openIndexDb(isDemo ? ':memory:' : join(indexDir, 'index.db')),
+      (id) => source.readRaw(id),
+      new LocalEmbedder(EMBEDDING_MODEL, join(userData, 'models')),
+      (status) => mainWindow?.webContents.send(IPC.searchStatus, status)
+    )
+    registerIpc(source, search)
     createWindow()
   })
 

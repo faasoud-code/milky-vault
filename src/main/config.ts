@@ -25,3 +25,15 @@ export const SUBJECT_DEPTH = 2
 
 /** Subject for notes placed directly in the vault root. */
 export const GENERAL_SUBJECT = 'general'
+
+// ── Search ─────────────────────────────────────────────────────────────────
+
+/**
+ * The small local model used for "search by meaning". It runs on your computer (free, offline
+ * after a one-time ~25 MB download). For notes in other languages than English, use
+ * 'Xenova/paraphrase-multilingual-MiniLM-L12-v2' (bigger, ~120 MB). Changing it re-indexes everything.
+ */
+export const EMBEDDING_MODEL = 'Xenova/all-MiniLM-L6-v2'
+
+/** How similar (0 to 1) a note must be to show up as a "meaning" match. */
+export const MEANING_MIN_SCORE = 0.3

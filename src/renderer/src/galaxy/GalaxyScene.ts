@@ -52,6 +52,8 @@ export class GalaxyScene {
   private knownIds: Set<string> | null = null
   /** Birth time (scene seconds) of stars that are still being born. */
   private bornAt = new Map<string, number>()
+  /** Notes whose stars are lit up (search results). */
+  private markedIds: string[] = []
 
   private mouse = { x: 0, y: 0, inside: false }
   private down = { x: 0, y: 0, active: false, moved: false }
@@ -137,6 +139,7 @@ export class GalaxyScene {
       const index = this.layout.indexById.get(id)
       if (index !== undefined) this.stars.setBorn(index, time)
     }
+    this.setMarked(this.markedIds)
     this.applyCalm()
 
     // Frame the whole galaxy the first time real notes arrive.
@@ -158,6 +161,14 @@ export class GalaxyScene {
     this.stars?.setSelected(index)
     this.links?.setSelected(index)
     if (index >= 0) this.flyToStar(index)
+  }
+
+  /** Lights up the stars of these notes (used by search). Empty list = none. */
+  setMarked(ids: string[]): void {
+    this.markedIds = ids
+    if (!this.stars || !this.layout) return
+    const indices = ids.map((id) => this.layout!.indexById.get(id)).filter((i): i is number => i !== undefined)
+    this.stars.setMarked(indices)
   }
 
   setCalm(calm: boolean): void {

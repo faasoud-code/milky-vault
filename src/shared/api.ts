@@ -5,6 +5,8 @@ import type {
   NoteContent,
   UploadCandidate,
   UploadItem,
+  SearchResult,
+  SearchStatus,
   UploadResult,
   VaultSnapshot
 } from './types'
@@ -20,6 +22,8 @@ export const IPC = {
   importFiles: 'upload:importFiles',
   createNote: 'vault:createNote',
   openExternal: 'app:openExternal',
+  search: 'search:query',
+  searchStatus: 'search:status',
   /** Event from main to window: notes were added, changed or removed. */
   vaultChanged: 'vault:changed'
 } as const
@@ -42,6 +46,12 @@ export interface VaultApi {
   importFiles(items: UploadItem[]): Promise<UploadResult[]>
   /** Saves a quick note. Returns its id. */
   createNote(input: NewNoteInput): Promise<string>
+
+  /** Searches by words and by meaning (all on this computer, no AI costs). */
+  search(query: string): Promise<SearchResult[]>
+  searchStatus(): Promise<SearchStatus>
+  /** Runs `callback` whenever indexing makes progress. Returns a function that stops listening. */
+  onSearchStatus(callback: (status: SearchStatus) => void): () => void
 
   /** Opens an http(s) link in your browser. */
   openExternal(url: string): Promise<void>

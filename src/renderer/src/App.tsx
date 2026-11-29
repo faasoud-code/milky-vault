@@ -14,6 +14,7 @@ import { usePersistentState } from './lib/usePersistentState'
 import { NotePanel } from './panels/NotePanel'
 import { theme } from './theme/theme'
 import { DropOverlay } from './upload/DropOverlay'
+import { SearchPalette } from './search/SearchPalette'
 import { QuickNote } from './upload/QuickNote'
 import { UploadDialog } from './upload/UploadDialog'
 
@@ -29,6 +30,8 @@ export function App() {
   const [scene, setScene] = useState<GalaxyScene | null>(null)
   const [uploadFiles, setUploadFiles] = useState<UploadCandidate[] | null>(null)
   const [quickNoteOpen, setQuickNoteOpen] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [markedIds, setMarkedIds] = useState<string[]>([])
   const { toasts, push: toast, dismiss } = useToasts()
   const knownIds = useRef<Set<string> | null>(null)
 
@@ -100,14 +103,20 @@ export function App() {
     w.__selectNote = (id: string) => setSelectedId(id)
     w.__dropFiles = onDroppedFiles
     w.__quickNote = openQuickNote
+    w.__search = () => setSearchOpen(true)
   }, [onDroppedFiles, openQuickNote])
 
-  // Keyboard: Esc closes the note, F shows fps, Ctrl+N new note, Ctrl+O upload.
-  const modalOpen = !!uploadFiles || quickNoteOpen
+  // Keyboard: Esc closes the note, F shows fps, Ctrl+K search, Ctrl+N new note, Ctrl+O upload.
+  const modalOpen = !!uploadFiles || quickNoteOpen || searchOpen
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (modalOpen) return
       const key = e.key.toLowerCase()
+      if (e.ctrlKey && key === 'k') {
+        e.preventDefault()
+        setSearchOpen(true)
+        return
+      }
       if (e.ctrlKey && key === 'n') {
         e.preventDefault()
         openQuickNote()
@@ -146,6 +155,7 @@ export function App() {
         selectedId={selectedId}
         calm={calm}
         rightInset={inset}
+        markedIds={markedIds}
         onSelect={setSelectedId}
         onFps={(f) => {
           ;(window as unknown as Record<string, unknown>).__lastFps = f
@@ -160,7 +170,13 @@ export function App() {
       </div>
 
       <div className="hud hud--top-right">
-        <ActionButtons calm={calm} onCalmChange={setCalm} onUpload={openUpload} onNewNote={openQuickNote} />
+        <ActionButtons
+          calm={calm}
+          onCalmChange={setCalm}
+          onUpload={openUpload}
+          onNewNote={openQuickNote}
+          onSearch={() => setSearchOpen(true)}
+        />
       </div>
 
       {snapshot && notes.length <= 1 && !panelOpen && <EmptyHint vaultPath={snapshot.vaultPath} />}
@@ -187,6 +203,19 @@ export function App() {
           subjects={subjects}
           onClose={() => setUploadFiles(null)}
           onImported={onImported}
+        />
+      )}
+      {searchOpen && (
+        <SearchPalette
+          notes={notes}
+          subjects={subjects}
+          colorOf={colorOf}
+          onResultsChange={setMarkedIds}
+          onOpen={(id) => {
+            setSearchOpen(false)
+            setSelectedId(id)
+          }}
+          onClose={() => setSearchOpen(false)}
         />
       )}
       {quickNoteOpen && (

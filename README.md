@@ -22,7 +22,7 @@ with [Obsidian](https://obsidian.md), and versioned with Git so nothing is ever 
 | 💻 | `vault` terminal command and app-menu entry | ✅ Phase 1 |
 | 📥 | Drag & drop upload (PDF, Word, Markdown, text, images), quick notes, star-birth animation | ✅ Phase 2 |
 | 🔄 | Live galaxy: notes added anywhere (Obsidian, an editor) appear instantly; every change saved to Git | ✅ Phase 2 |
-| 🔎 | Instant search (`Ctrl+K`) by words and meaning, no AI needed | 🔜 Phase 3 |
+| 🔎 | Instant search (`Ctrl+K`) by words *and* by meaning, fully offline, results light up in the galaxy | ✅ Phase 3 |
 | 🤖 | AI tagging, summaries and chat with your vault (Claude Pro via Claude Code) | 🔜 Phase 4 |
 | 💳 | Optional Anthropic API backend with a cost tracker and budget | 🔜 Phase 5 |
 | 📚 | Flashcards, quizzes and an investments notebook | 🔜 Phase 6 |
@@ -46,6 +46,7 @@ vault                      # opens the app (first run creates ~/vault)
 
 | Do this | To |
 |---|---|
+| `Ctrl+K` | Search (by words and by meaning) |
 | Drag files onto the window | Upload them (or press **Upload** / `Ctrl+O`) |
 | `Ctrl+N` | Write a quick note |
 | Drag / scroll | Rotate / zoom the galaxy |
@@ -77,6 +78,9 @@ vault --fg      # run in the terminal and show log messages
 Notes are Markdown with optional frontmatter (`title`, `tags`, `created`, `summary`) and
 Obsidian-style `[[wikilinks]]`.
 
+The search index lives outside the vault in `~/.config/milky-vault/` (`index.db` plus a small
+local language model for meaning search). It is only a cache: delete it and it rebuilds itself.
+
 ---
 
 ## 🛠️ For developers
@@ -89,6 +93,7 @@ milky-vault/
 │   ├── main/                Node side: window, file access, Git
 │   │   ├── vault/           reading notes, links, watcher, Git, first-run setup, demo data
 │   │   ├── import/          uploads: PDF/Word text extraction, saving notes and originals
+│   │   ├── search/          SQLite full-text index + local meaning model (no AI costs)
 │   │   ├── config.ts        vault location and folder rules
 │   │   └── ipc.ts           what the window is allowed to ask for
 │   ├── preload/             safe bridge: exposes window.vault
@@ -98,6 +103,7 @@ milky-vault/
 │   │   ├── hud/             small overlay widgets (counter, buttons, messages)
 │   │   ├── panels/          side panels (note reader)
 │   │   ├── upload/          drop overlay, upload dialog, quick note
+│   │   ├── search/          the Ctrl+K search box
 │   │   ├── components/      shared pieces (pop-up window, subject picker)
 │   │   ├── theme/           ⭐ theme.ts: every colour, size and speed
 │   │   └── styles/          CSS (uses the theme's variables)

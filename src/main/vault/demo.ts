@@ -85,6 +85,11 @@ export class DemoVault implements VaultSource {
     }
   }
 
+  async readRaw(id: string): Promise<string> {
+    const meta = this.notes.find((n) => n.id === id)
+    return meta ? `# ${meta.title}\nA demo note about ${meta.tags.join(' and ')}.` : ''
+  }
+
   readonly writableDir = null
 
   notePath(): string | null {

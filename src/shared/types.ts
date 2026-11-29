@@ -78,3 +78,28 @@ export interface NoteContent {
   /** Markdown ready for display: frontmatter removed, [[wikilinks]] turned into normal links. */
   displayMarkdown: string
 }
+
+/** One search hit. */
+export interface SearchResult {
+  id: string
+  title: string
+  subject: string
+  /** A piece of the note around the match. Matched words are wrapped in SNIPPET_MARK_START/END. */
+  snippet: string
+  /** Found by exact words, by meaning, or both. */
+  match: 'words' | 'meaning' | 'both'
+  score: number
+}
+
+/** How far the search index is. */
+export interface SearchStatus {
+  notes: number
+  /** off = demo/not available, loading = getting the model ready, indexing = working through notes. */
+  meaning: 'off' | 'loading' | 'indexing' | 'ready' | 'error'
+  embedded: number
+  total: number
+  message?: string
+}
+
+export const SNIPPET_MARK_START = '\u0002'
+export const SNIPPET_MARK_END = '\u0003'
