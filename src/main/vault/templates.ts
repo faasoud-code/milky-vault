@@ -54,6 +54,11 @@ source: files/lecture-5.pdf      # only for notes made from an uploaded file
 Text... Link to other notes with [[Note name]] (Obsidian wikilinks).
 \`\`\`
 
+## Languages
+Notes and sources can be in English, Dutch or German (sometimes mixed). Keep a note in the
+language of its source. When answering, use the language of the question, and still use
+notes written in other languages.
+
 ## Rules
 - Keep everything plain Markdown that is readable without the app. No HTML tricks.
 - Link related notes with \`[[wikilinks]]\` using the note's file name.

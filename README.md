@@ -78,8 +78,12 @@ vault --fg      # run in the terminal and show log messages
 Notes are Markdown with optional frontmatter (`title`, `tags`, `created`, `summary`) and
 Obsidian-style `[[wikilinks]]`.
 
+Notes can be in **English, Dutch or German**: search by meaning works across languages
+(an English question finds a Dutch or German note).
+
 The search index lives outside the vault in `~/.config/milky-vault/` (`index.db` plus a small
-local language model for meaning search). It is only a cache: delete it and it rebuilds itself.
+multilingual model for meaning search, ~130 MB, downloaded once). It is only a cache: delete it
+and it rebuilds itself.
 
 ---
 

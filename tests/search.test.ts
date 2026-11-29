@@ -122,3 +122,19 @@ describe('filler words and plain snippets', () => {
     )
   })
 })
+
+describe('Dutch and German', () => {
+  it('skips Dutch and German filler words too', async () => {
+    const { searchTerms } = await import('../src/main/search/ranking')
+    expect(searchTerms('wat weet ik over mijn Apple aandelen')).toEqual(['weet', 'apple', 'aandelen'])
+    expect(searchTerms('Die Französische Revolution und der Sturm')).toEqual(['französische', 'revolution', 'sturm'])
+  })
+  it('finds words with or without accents and umlauts', async () => {
+    const files = { 'school/de/rev.md': '# Französische Revolution\nDer Sturm auf die Bastille.' }
+    const db = openIndexDb(':memory:')
+    const index = new SearchIndex(db, async (id) => files[id as keyof typeof files], null)
+    await index.sync([note('school/de/rev.md', 'Französische Revolution')])
+    expect((await index.search('franzosische'))[0]?.id).toBe('school/de/rev.md')
+    expect((await index.search('Französ'))[0]?.id).toBe('school/de/rev.md')
+  })
+})

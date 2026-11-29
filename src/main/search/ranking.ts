@@ -2,11 +2,18 @@
 // and merging "word" hits with "meaning" hits into one ranked list.
 import type { SearchResult } from '@shared/types'
 
-/** Little words that match almost every note. Skipped, unless they are all you typed. */
+/** Little words that match almost every note (English, Dutch, German). Skipped, unless they are all you typed. */
 const FILLER_WORDS = new Set(
-  'a an and are as at be but by can do does did for from get got had has have how i in is it its me my of on or our so than that the their them then there these they this to was we were what when where which who why will with you your'.split(
-    ' '
-  )
+  [
+    // English
+    'a an and are as at be but by can do does did for from get got had has have how i in is it its me my of on or our so than that the their them then there these they this to was we were what when where which who why will with you your',
+    // Dutch
+    'de het een en van in is dat op te zijn voor met als aan er maar om ook dan of wat hoe wie waar wanneer waarom ik je jij mijn mij we wij ze zij hun bij naar over uit door was waren heb heeft hebben kan kun worden wordt niet geen nog al zo die dit deze',
+    // German
+    'der die das den dem des ein eine einer eines einem einen und oder aber im ist sind war waren zu zum zur mit von vom für auf am als auch es er sie wir ich du mein meine wie wer wo wann warum nicht kein keine noch dass bei aus nach über um haben hat habe wird werden können'
+  ]
+    .join(' ')
+    .split(' ')
 )
 
 /** The words in what you typed (letters and digits only, so nothing can break the query). */

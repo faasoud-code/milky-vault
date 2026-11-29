@@ -30,10 +30,12 @@ export const GENERAL_SUBJECT = 'general'
 
 /**
  * The small local model used for "search by meaning". It runs on your computer (free, offline
- * after a one-time ~25 MB download). For notes in other languages than English, use
- * 'Xenova/paraphrase-multilingual-MiniLM-L12-v2' (bigger, ~120 MB). Changing it re-indexes everything.
+ * after a one-time ~130 MB download). This one understands English, Dutch, German and ~50 more
+ * languages, and matches across them (an English question finds a Dutch note).
+ * Smaller/faster, English only: 'Xenova/all-MiniLM-L6-v2' (~25 MB; then use 0.3 below).
+ * Changing the model re-indexes everything automatically.
  */
-export const EMBEDDING_MODEL = 'Xenova/all-MiniLM-L6-v2'
+export const EMBEDDING_MODEL = 'Xenova/paraphrase-multilingual-MiniLM-L12-v2'
 
 /** How similar (0 to 1) a note must be to show up as a "meaning" match. */
-export const MEANING_MIN_SCORE = 0.3
+export const MEANING_MIN_SCORE = 0.4
