@@ -1,0 +1,113 @@
+# 🌌 Milky Vault
+
+**A personal knowledge vault shown as a living Milky Way.**
+Every note is a star. Every subject is a spiral arm. The galaxy grows as you learn.
+
+<p align="center">
+  <img src="docs/images/galaxy.png" alt="The galaxy: coloured spiral arms of notes around a glowing core" width="49%" />
+  <img src="docs/images/note-panel.png" alt="A note opened in the glass side panel" width="49%" />
+</p>
+
+Your notes stay plain Markdown files in `~/vault`: readable without the app, compatible
+with [Obsidian](https://obsidian.md), and versioned with Git so nothing is ever lost.
+
+---
+
+## ✨ Features
+
+| | Feature | Status |
+|---|---|---|
+| 🌠 | 3D galaxy of your notes: rotate, zoom, hover for titles, click to fly in and read | ✅ Phase 1 |
+| 🎨 | One colour per subject, glowing links between related notes, calm mode | ✅ Phase 1 |
+| 💻 | `vault` terminal command and app-menu entry | ✅ Phase 1 |
+| 📥 | Drag & drop upload (PDF, Word, Markdown, images) with a star-birth animation | 🚧 Phase 2 |
+| 🔎 | Instant search (`Ctrl+K`) by words and meaning, no AI needed | 🔜 Phase 3 |
+| 🤖 | AI tagging, summaries and chat with your vault (Claude Pro via Claude Code) | 🔜 Phase 4 |
+| 💳 | Optional Anthropic API backend with a cost tracker and budget | 🔜 Phase 5 |
+| 📚 | Flashcards, quizzes and an investments notebook | 🔜 Phase 6 |
+| ⚙️ | Settings screen and an easy customizing guide | 🔜 Phase 7 |
+
+---
+
+## 🚀 Getting started
+
+**Needs:** Linux, [Node.js](https://nodejs.org) 22 or newer, Git.
+
+```bash
+git clone <this repo> milky-vault
+cd milky-vault
+npm install
+npm run install-launcher   # adds the `vault` command and an app-menu entry
+vault                      # opens the app (first run creates ~/vault)
+```
+
+## 🕹️ Using it
+
+| Do this | To |
+|---|---|
+| Drag / scroll | Rotate / zoom the galaxy |
+| Hover a star | See the note's title |
+| Click a star | Fly to it and open the note |
+| Double-click empty space | Fly back to the overview |
+| `Esc` | Close the note |
+| `F` | Show frames per second |
+| **Calm** button | Less animation |
+
+```bash
+vault           # open the app (your terminal stays free)
+vault --demo    # a 4,000-star test galaxy (your notes are not touched)
+vault --fg      # run in the terminal and show log messages
+```
+
+## 🗂️ Your vault
+
+```
+~/vault/
+├── CLAUDE.md            how the vault is organised (also read by Claude Code)
+├── school/
+│   ├── math/            one folder per subject = one spiral arm
+│   └── history/
+├── investments/         notes per stock + holdings
+└── files/               uploaded originals (PDF, Word, images)
+```
+
+Notes are Markdown with optional frontmatter (`title`, `tags`, `created`, `summary`) and
+Obsidian-style `[[wikilinks]]`.
+
+---
+
+## 🛠️ For developers
+
+Built with **Electron · TypeScript · React · Vite · Three.js**.
+
+```
+milky-vault/
+├── src/
+│   ├── main/                Node side: window, file access, Git
+│   │   ├── vault/           reading notes, links, first-run setup, demo data
+│   │   ├── config.ts        vault location and folder rules
+│   │   └── ipc.ts           what the window is allowed to ask for
+│   ├── preload/             safe bridge: exposes window.vault
+│   ├── renderer/src/        the window (React)
+│   │   ├── galaxy/          3D engine: scene, layout math, shaders
+│   │   │   └── layers/      stars, links, dust, nebula, core, background
+│   │   ├── hud/             small overlay widgets (counter, calm toggle)
+│   │   ├── panels/          side panels (note reader)
+│   │   ├── theme/           ⭐ theme.ts: every colour, size and speed
+│   │   └── styles/          CSS (uses the theme's variables)
+│   └── shared/              types + the main ↔ window contract
+├── tests/                   unit tests (vitest)
+├── scripts/                 launcher installer, icon generator
+├── resources/               app icon
+└── docs/images/             screenshots for this page
+```
+
+| Command | Does |
+|---|---|
+| `npm run dev` | Run with live reload while editing |
+| `npm test` | Unit tests |
+| `npm run typecheck` | TypeScript check |
+| `npm run build` | Production build (the `vault` command does this automatically) |
+
+Want a different look? Everything visual lives in
+[`src/renderer/src/theme/theme.ts`](src/renderer/src/theme/theme.ts).

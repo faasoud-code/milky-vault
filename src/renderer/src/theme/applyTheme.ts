@@ -1,0 +1,36 @@
+// Copies the UI part of the theme into CSS variables (--text, --accent, ...),
+// so the stylesheets can use them. You should not need to change this file.
+import type { Theme } from './theme'
+
+export function applyTheme(t: Theme): void {
+  const vars: Record<string, string> = {
+    '--font-ui': t.ui.fontFamily,
+    '--font-size': `${t.ui.fontSize}px`,
+    '--text': t.ui.text,
+    '--text-dim': t.ui.textDim,
+    '--accent': t.ui.accent,
+    '--panel-bg': t.ui.panelBackground,
+    '--panel-border': t.ui.panelBorder,
+    '--panel-blur': `${t.ui.panelBlur}px`,
+    '--radius': `${t.ui.radius}px`,
+    '--note-width': `${t.ui.noteWidth}px`,
+    '--space': t.galaxy.background
+  }
+  const root = document.documentElement
+  for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v)
+}
+
+/**
+ * Gives every subject a color: its fixed color from the theme if it has one
+ * (e.g. "investments", or anything inside it), otherwise the next palette color.
+ */
+export function subjectColors(t: Theme, subjectIds: string[]): Map<string, string> {
+  const colors = new Map<string, string>()
+  const palette = t.galaxy.subjectPalette
+  let next = 0
+  for (const id of subjectIds) {
+    const fixed = t.galaxy.subjectColors[id] ?? t.galaxy.subjectColors[id.split('/')[0]]
+    colors.set(id, fixed ?? palette[next++ % palette.length])
+  }
+  return colors
+}

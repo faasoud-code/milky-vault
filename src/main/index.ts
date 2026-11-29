@@ -1,0 +1,88 @@
+// The app's starting point (the Node side). Opens the window and connects it to the vault.
+import { app, BrowserWindow, shell } from 'electron'
+import { join } from 'node:path'
+import { VAULT_DIR } from './config'
+import { maybeTakeScreenshot } from './devScreenshot'
+import { registerIpc } from './ipc'
+import { DemoVault } from './vault/demo'
+import { FileVault, type VaultSource } from './vault/service'
+
+const isDemo = process.argv.includes('--demo') || process.env.MILKY_DEMO === '1'
+
+let mainWindow: BrowserWindow | null = null
+
+function createWindow(): void {
+  mainWindow = new BrowserWindow({
+    width: 1440,
+    height: 900,
+    minWidth: 900,
+    minHeight: 600,
+    title: 'Milky Vault',
+    backgroundColor: '#02030a', // no white flash while loading
+    icon: join(__dirname, '../../resources/icon.png'),
+    autoHideMenuBar: true,
+    show: false,
+    webPreferences: {
+      preload: join(__dirname, '../preload/index.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true
+    }
+  })
+  mainWindow.setMenu(null)
+  mainWindow.once('ready-to-show', () => mainWindow?.show())
+
+  // Links to websites open in the browser, never inside the app.
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//i.test(url)) shell.openExternal(url)
+    return { action: 'deny' }
+  })
+  mainWindow.webContents.on('will-navigate', (event) => event.preventDefault())
+
+  // Handy keys: Ctrl+R reloads, Ctrl+Shift+I opens developer tools.
+  mainWindow.webContents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown' || !input.control) return
+    const key = input.key.toLowerCase()
+    if (key === 'r' && !input.shift) {
+      mainWindow?.webContents.reload()
+      event.preventDefault()
+    } else if (key === 'i' && input.shift) {
+      mainWindow?.webContents.toggleDevTools()
+      event.preventDefault()
+    }
+  })
+
+  if (process.env.ELECTRON_RENDERER_URL) {
+    mainWindow.loadURL(process.env.ELECTRON_RENDERER_URL) // `npm run dev`
+  } else {
+    mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
+  }
+  maybeTakeScreenshot(mainWindow)
+  mainWindow.on('closed', () => (mainWindow = null))
+}
+
+// Typing `vault` while the app is open brings the existing window to the front.
+if (!app.requestSingleInstanceLock()) {
+  app.quit()
+} else {
+  app.on('second-instance', () => {
+    if (!mainWindow) return
+    if (mainWindow.isMinimized()) mainWindow.restore()
+    mainWindow.focus()
+  })
+
+  app.whenReady().then(async () => {
+    let source: VaultSource
+    if (isDemo) {
+      source = new DemoVault()
+    } else {
+      const vault = new FileVault(VAULT_DIR)
+      await vault.init()
+      source = vault
+    }
+    registerIpc(source)
+    createWindow()
+  })
+
+  app.on('window-all-closed', () => app.quit())
+}

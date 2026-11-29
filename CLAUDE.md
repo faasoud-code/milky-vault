@@ -1,0 +1,42 @@
+# CLAUDE.md - Milky Vault (app code)
+
+Electron + TypeScript + React + Vite (electron-vite) + Three.js desktop app that shows the
+Markdown vault in `~/vault` as a 3D galaxy. The owner is a student who knows only a little
+Python: explain changes simply, keep files small and well named, comment the "why".
+
+## Layout
+- `src/shared/` - types and the IPC contract (`api.ts`) used by both sides. Add fields here first.
+- `src/main/` - Node side. `index.ts` (window), `ipc.ts` (handlers), `config.ts` (paths, folder rules),
+  `vault/` (scanner, markdown parsing, link resolution, git, first-run templates, demo data).
+  `FileVault` and `DemoVault` both implement `VaultSource`.
+- `src/preload/index.ts` - exposes `window.vault` (exactly `VaultApi`). Renderer is sandboxed, no Node.
+- `src/renderer/src/`
+  - `theme/theme.ts` - THE single place for colors, fonts, glow, speeds. Never hard-code style values elsewhere;
+    UI values reach CSS as variables via `applyTheme.ts`.
+  - `galaxy/` - engine. `GalaxyScene.ts` (camera, input, loop) composes `layers/*` (each implements `Layer`).
+    `layout.ts` is pure math (tested). One shared point shader in `shaders.ts`.
+  - `hud/` small overlay widgets, `panels/` side panels, `lib/` hooks.
+- `tests/` - vitest unit tests for pure logic.
+- `scripts/install-launcher.sh` writes `~/.local/bin/vault` + `.desktop` entry; `make-icon.py` makes the icon.
+
+## Rules
+- The vault must stay plain Markdown readable without the app and Obsidian-compatible
+  (YAML frontmatter, `[[wikilinks]]`). Never write app-only data into note files. Originals live in `~/vault/files/`.
+- The SQLite index (later phases) lives outside the vault and must be rebuildable from the files.
+- Keep 60 fps with thousands of stars: no per-star objects, keep everything in buffer geometries.
+- Every AI call goes through one provider layer (phase 4+); log every call for the usage tracker.
+- Node/npm live in `~/.local/bin` (user install). Install packages with
+  `npm install --before=<date two weeks ago>` (exact versions pinned via .npmrc).
+- Verify UI changes with the screenshot helper:
+  `MILKY_SCREENSHOT=/path/shot.png [MILKY_DEMO=1] [MILKY_VAULT_DIR=...] [MILKY_SCREENSHOT_SELECT=<note id>] npx electron .`
+  (after `npm run build`). Test against a scratch vault via `MILKY_VAULT_DIR`, not the real `~/vault`.
+- Check: `npm test && npm run typecheck && npm run build`.
+
+## Build phases (owner approves each before the next)
+1. skeleton + `vault` command + galaxy of existing notes  ← done
+2. upload + note storage + star-birth animation
+3. search (no AI)
+4. AI provider layer (Claude Code `claude -p`, Pro plan) + usage tracker + tagging/summaries + chat
+5. optional Anthropic API backend + dollar cost tracking + budget
+6. study tools + investments section
+7. settings screen/theme + CUSTOMIZING.md
