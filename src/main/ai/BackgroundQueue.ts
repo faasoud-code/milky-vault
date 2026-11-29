@@ -69,9 +69,9 @@ export class BackgroundQueue {
   private async loop(): Promise<void> {
     for (;;) {
       if (this.settings.get().backgroundPaused) return
-      const limit = this.ai.activeLimit()
-      if (limit) {
-        this.wakeAt((limit.resetsAt ?? Date.now() + 15 * 60_000) + 60_000)
+      const blockedUntil = this.ai.backgroundBlockedUntil()
+      if (blockedUntil) {
+        this.wakeAt(blockedUntil + 60_000)
         return
       }
       const next = this.db
@@ -90,7 +90,7 @@ export class BackgroundQueue {
           this.running = null
           continue // the limit check at the top schedules a retry after the reset
         }
-        if (e.kind === 'not-installed' || e.kind === 'not-logged-in') {
+        if (e.kind === 'not-installed' || e.kind === 'not-logged-in' || e.kind === 'budget') {
           this.running = null
           this.wakeAt(Date.now() + 10 * 60_000) // try again later; maybe you've logged in by then
           return

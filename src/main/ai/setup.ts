@@ -1,5 +1,5 @@
-// Builds the AI parts (settings, usage log, provider, background queue) and answers the
-// window's AI requests. Called once from index.ts.
+// Builds the AI parts (settings, keys, usage log, the two backends, background queue, official
+// cost sync) and answers the window's AI requests. Called once from index.ts.
 import { BrowserWindow, ipcMain } from 'electron'
 import { join } from 'node:path'
 import { IPC } from '@shared/api'
@@ -7,11 +7,14 @@ import type { AiSettings, AiSource, ChatTurn } from '@shared/ai'
 import { openAppDb } from '../appDb'
 import { INBOX_DIR } from '../config'
 import type { SearchIndex } from '../search/SearchIndex'
+import { SecretStore, type SecretName } from '../secrets'
 import { SettingsStore } from '../settings'
 import { commitAll } from '../vault/git'
 import { moveNote } from '../vault/noteEdit'
 import type { VaultSource } from '../vault/service'
 import { AiService } from './AiService'
+import { ApiProvider } from './apiProvider'
+import { fetchMonthCost, OfficialCostSync } from './officialCost'
 import { BackgroundQueue } from './BackgroundQueue'
 import { answerQuestion } from './chat'
 import { AiError, OffProvider } from './provider'
@@ -39,7 +42,10 @@ export function setupAi(opts: {
 
   const db = openAppDb(join(opts.dataDir, 'app.db'))
   const settings = new SettingsStore(join(opts.dataDir, 'settings.json'))
+  const secrets = new SecretStore(join(opts.dataDir, 'secrets'))
   const vaultDir = source.writableDir
+  const off = opts.demo || !vaultDir
+  const offProvider = new OffProvider('AI features are off in demo mode. Start the app with `vault` to use them.')
 
   let ai: AiService
   const emitStatus = () => ai.status().then((s) => send(IPC.aiStatus, s), () => undefined)
@@ -47,13 +53,18 @@ export function setupAi(opts: {
     db,
     settings,
     {
-      pro:
-        opts.demo || !vaultDir
-          ? new OffProvider('AI features are off in demo mode. Start the app with `vault` to use them.')
-          : new ProProvider(vaultDir, () => settings.get())
+      pro: off ? offProvider : new ProProvider(vaultDir, () => settings.get()),
+      api: off ? offProvider : new ApiProvider(secrets, () => settings.get(), vaultDir, search)
     },
-    { status: emitStatus, usage: () => send(IPC.usageChanged) }
+    {
+      status: emitStatus,
+      usage: () => send(IPC.usageChanged),
+      budget: (info) => send(IPC.aiBudget, info)
+    },
+    secrets
   )
+  const official = new OfficialCostSync(db, secrets, () => send(IPC.usageChanged))
+  official.start()
 
   const deps: TaggingDeps = {
     ai,
@@ -74,13 +85,16 @@ export function setupAi(opts: {
   )
   queue.retryFailed() // finish tasks left over from last time (and retry ones that failed)
 
-  // Notice when a limit pause is over, even if nothing else happens.
-  setInterval(() => ai.activeLimit(), 60_000).unref()
+  // Notice when a limit pause is over (and when to go back to Pro), even if nothing else happens.
+  setInterval(() => {
+    ai.activeLimit('pro')
+    ai.activeLimit('api')
+  }, 60_000).unref()
 
   // ── Requests from the window ──
   ipcMain.handle(IPC.aiStatus, () => ai.status())
   ipcMain.handle(IPC.aiRecheck, async () => {
-    await ai.getHealth(true)
+    await ai.getHealth(undefined, true)
     queue.retryFailed()
     return ai.status()
   })
@@ -90,7 +104,44 @@ export function setupAi(opts: {
     emitStatus()
     return next
   })
-  ipcMain.handle(IPC.usageSummary, (_e, src: unknown) => ai.usage.summary(src === 'api' ? 'api' : ('pro' as AiSource)))
+  ipcMain.handle(IPC.usageSummary, (_e, src: unknown) => ai.usageSummary(src === 'api' ? 'api' : ('pro' as AiSource)))
+
+  ipcMain.handle(IPC.aiEstimate, (_e, tier: unknown, chars: unknown, outTokens: unknown) =>
+    ai.estimate(tier === 'background' ? 'background' : 'chat', Math.max(0, Number(chars) || 0), Number(outTokens) || undefined)
+  )
+
+  // API keys: checked with Anthropic first, then stored in the keychain. Only "saved or not" goes back.
+  const saveKey = async (name: SecretName, key: unknown) => {
+    const value = asString(key, 500).trim()
+    if (!value) throw new Error('Paste a key first.')
+    if (name === 'anthropic-api-key') {
+      if (!value.startsWith('sk-ant-')) throw new Error('That does not look like an Anthropic API key (it starts with "sk-ant-").')
+      await ApiProvider.validateKey(value)
+    } else {
+      if (!value.startsWith('sk-ant-admin')) throw new Error('An Admin API key starts with "sk-ant-admin".')
+      await fetchMonthCost(value) // checks the key can read costs
+    }
+    await secrets.set(name, value)
+    ai.resetHealth()
+    if (name === 'anthropic-admin-key') void official.refresh()
+    queue.retryFailed()
+    return ai.status()
+  }
+  ipcMain.handle(IPC.setApiKey, (_e, key: unknown) => saveKey('anthropic-api-key', key))
+  ipcMain.handle(IPC.setAdminKey, (_e, key: unknown) => saveKey('anthropic-admin-key', key))
+  ipcMain.handle(IPC.removeKey, async (_e, which: unknown) => {
+    await secrets.remove(which === 'admin' ? 'anthropic-admin-key' : 'anthropic-api-key')
+    ai.resetHealth()
+    return ai.status()
+  })
+
+  /** Pro limit reached: use the API until the reset (only when you click the button). */
+  ipcMain.handle(IPC.useApiUntilReset, async () => {
+    const limit = ai.activeLimit('pro')
+    settings.update({ source: 'api', returnToProAt: limit?.resetsAt ?? Date.now() + 5 * 60 * 60_000 })
+    queue.kick()
+    return ai.status()
+  })
 
   ipcMain.handle(IPC.aiTagNote, async (_e, id: unknown) => {
     if (!vaultDir) throw new Error('Demo mode: nothing can be changed.')

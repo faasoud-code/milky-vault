@@ -2,14 +2,18 @@
 // your Pro limits. (The API section with dollars and budgets comes in phase 5.)
 import { FEATURE_LABELS, type AiSettings, type AiStatus, type UsageSummary } from '@shared/ai'
 import { Modal } from '../components/Modal'
+import { ApiUsageSection } from './ApiUsageSection'
 
 const CLAUDE_USAGE_URL = 'https://claude.ai/settings/usage'
 
 interface Props {
   status: AiStatus | null
+  /** Pro plan usage. */
   usage: UsageSummary | null
+  apiUsage: UsageSummary | null
   settings: AiSettings | null
   onUpdateSettings(changes: Partial<AiSettings>): void
+  onOpenSettings(): void
   onClose(): void
 }
 
@@ -37,18 +41,18 @@ function heaviness(u: UsageSummary): { label: string; level: number } {
   return { label: 'Heavy', level: 3 }
 }
 
-export function UsagePage({ status, usage, settings, onUpdateSettings, onClose }: Props) {
+export function UsagePage({ status, usage, apiUsage, settings, onUpdateSettings, onOpenSettings, onClose }: Props) {
   const five = status?.limits?.fiveHour
   const week = status?.limits?.sevenDay
   const heavy = usage ? heaviness(usage) : null
   const maxFeature = Math.max(1, ...(usage?.byFeatureWeek.map((f) => f.requests) ?? [1]))
 
   return (
-    <Modal title="AI usage" onClose={onClose} width={640}>
+    <Modal title="AI usage" onClose={onClose} width={680}>
       <section className="usage-section">
         <div className="usage-section__title">
           <h3>Claude Pro plan</h3>
-          <span className="badge">{status?.source === 'pro' ? 'in use' : 'not in use'}</span>
+          <span className="badge">{settings?.source === 'pro' ? 'in use' : 'not in use'}</span>
         </div>
         <p className="muted">
           Pro requests cost nothing extra: they come out of your normal Pro usage limits.
@@ -158,10 +162,7 @@ export function UsagePage({ status, usage, settings, onUpdateSettings, onClose }
         </section>
       )}
 
-      <section className="usage-section usage-section--soon">
-        <h3>Anthropic API</h3>
-        <p className="muted">Paying per request with your own API key, with spending in dollars and a budget: coming in phase 5.</p>
-      </section>
+      {settings && <ApiUsageSection usage={apiUsage} status={status} settings={settings} onOpenSettings={onOpenSettings} />}
     </Modal>
   )
 }

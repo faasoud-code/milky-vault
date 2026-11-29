@@ -9,6 +9,7 @@ import { openIndexDb } from './search/db'
 import { LocalEmbedder } from './search/embedder'
 import { SearchIndex } from './search/SearchIndex'
 import { setupAi } from './ai/setup'
+import { chooseKeychain } from './secrets'
 import { DemoVault } from './vault/demo'
 import { commitAll } from './vault/git'
 import { FileVault, type VaultSource } from './vault/service'
@@ -96,6 +97,7 @@ function startWatching(vaultDir: string): void {
 }
 
 registerVaultScheme() // must happen before the app is ready
+chooseKeychain() // use GNOME Keyring for API keys, also on desktops like i3
 
 // Typing `vault` while the app is open brings the existing window to the front.
 if (!app.requestSingleInstanceLock()) {

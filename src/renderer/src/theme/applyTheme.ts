@@ -9,6 +9,7 @@ export function applyTheme(t: Theme): void {
     '--text': t.ui.text,
     '--text-dim': t.ui.textDim,
     '--accent': t.ui.accent,
+    '--chart': t.ui.chartColor,
     '--panel-bg': t.ui.panelBackground,
     '--panel-border': t.ui.panelBorder,
     '--panel-blur': `${t.ui.panelBlur}px`,

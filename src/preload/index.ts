@@ -42,6 +42,12 @@ const api: VaultApi = {
   onUsageChanged: (callback) => listen(IPC.usageChanged, callback),
   getSettings: () => ipcRenderer.invoke(IPC.getSettings),
   updateSettings: (changes) => ipcRenderer.invoke(IPC.updateSettings, changes),
+  onBudgetWarning: (callback) => listen(IPC.aiBudget, callback),
+  aiEstimate: (tier, chars, outputTokens) => ipcRenderer.invoke(IPC.aiEstimate, tier, chars, outputTokens),
+  setApiKey: (key) => ipcRenderer.invoke(IPC.setApiKey, key),
+  setAdminKey: (key) => ipcRenderer.invoke(IPC.setAdminKey, key),
+  removeKey: (which) => ipcRenderer.invoke(IPC.removeKey, which),
+  useApiUntilReset: () => ipcRenderer.invoke(IPC.useApiUntilReset),
   onVaultChanged: (callback) => {
     const listener = () => callback()
     ipcRenderer.on(IPC.vaultChanged, listener)

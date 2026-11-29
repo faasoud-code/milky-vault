@@ -1,6 +1,6 @@
 // The contract between the window (renderer) and the Node side (main).
 // The renderer calls `window.vault.<method>()`; the preload forwards it over IPC.
-import type { AiSettings, AiSource, AiStatus, ChatEvent, ChatTurn, TaggingResult, UsageSummary } from './ai'
+import type { AiEstimate, AiSettings, AiSource, AiStatus, ChatEvent, ChatTurn, TaggingResult, UsageSummary } from './ai'
 import type {
   NewNoteInput,
   NoteContent,
@@ -37,6 +37,12 @@ export const IPC = {
   usageChanged: 'usage:changed',
   getSettings: 'settings:get',
   updateSettings: 'settings:update',
+  aiBudget: 'ai:budget',
+  aiEstimate: 'ai:estimate',
+  setApiKey: 'keys:setApi',
+  setAdminKey: 'keys:setAdmin',
+  removeKey: 'keys:remove',
+  useApiUntilReset: 'ai:useApiUntilReset',
   /** Event from main to window: notes were added, changed or removed. */
   vaultChanged: 'vault:changed'
 } as const
@@ -86,6 +92,18 @@ export interface VaultApi {
   onUsageChanged(callback: () => void): () => void
   getSettings(): Promise<AiSettings>
   updateSettings(changes: Partial<AiSettings>): Promise<AiSettings>
+
+  // ── API backend (phase 5) ──
+  /** Fires when API spending passes 50%, 80% or 100% of the monthly budget. */
+  onBudgetWarning(callback: (info: { level: number; spentUsd: number; budgetUsd: number }) => void): () => void
+  /** Rough cost/size of a request before sending it (chars = text length that will be sent). */
+  aiEstimate(tier: 'chat' | 'background', chars: number, outputTokens?: number): Promise<AiEstimate>
+  /** Checks the key with Anthropic and saves it in the system keychain. */
+  setApiKey(key: string): Promise<AiStatus>
+  setAdminKey(key: string): Promise<AiStatus>
+  removeKey(which: 'api' | 'admin'): Promise<AiStatus>
+  /** Pro limit reached: switch to the API until the limit resets (then back to Pro). */
+  useApiUntilReset(): Promise<AiStatus>
 
   /** Opens an http(s) link in your browser. */
   openExternal(url: string): Promise<void>

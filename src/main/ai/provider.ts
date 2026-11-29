@@ -33,7 +33,7 @@ export interface AiResult {
   limits?: ProLimits
 }
 
-export type AiErrorKind = 'not-installed' | 'not-logged-in' | 'limit' | 'cancelled' | 'failed'
+export type AiErrorKind = 'not-installed' | 'not-logged-in' | 'limit' | 'budget' | 'cancelled' | 'failed'
 
 /** An AI problem with a friendly message that can be shown as-is. */
 export class AiError extends Error {
@@ -42,7 +42,9 @@ export class AiError extends Error {
     message: string,
     readonly resetsAt?: number,
     /** Usage numbers that came with the refusal, if any. */
-    readonly limits?: ProLimits
+    readonly limits?: ProLimits,
+    /** API dollars already spent before it failed (still logged). */
+    public costUsd = 0
   ) {
     super(message)
   }

@@ -47,6 +47,23 @@ export function App() {
   const ai = useAi()
   const chat = useChat()
 
+  // Gentle budget warnings at 50%, 80% and 100% of the monthly API budget.
+  useEffect(
+    () =>
+      window.vault.onBudgetWarning(({ level, spentUsd, budgetUsd }) => {
+        const amounts = `$${spentUsd.toFixed(2)} of $${budgetUsd.toFixed(2)}`
+        toast({
+          text:
+            level >= 1
+              ? `You've reached your monthly API budget (${amounts}).`
+              : `Heads-up: ${Math.round(level * 100)}% of your monthly API budget used (${amounts}).`,
+          tone: level >= 1 ? 'warning' : 'info',
+          action: { label: 'Details', run: () => setUsageOpen(true) }
+        })
+      }),
+    [toast]
+  )
+
   // A background tagging job finished: say what the AI did.
   useEffect(
     () =>
@@ -221,10 +238,16 @@ export function App() {
       </div>
 
       <div className="hud hud--bottom-left" style={{ left: chatOpen ? leftInset : undefined }}>
-        <UsageBadge status={ai.status} usage={ai.usage} onOpen={() => setUsageOpen(true)} />
+        <UsageBadge
+          status={ai.status}
+          settings={ai.settings}
+          proUsage={ai.proUsage}
+          apiUsage={ai.apiUsage}
+          onOpen={() => setUsageOpen(true)}
+        />
       </div>
 
-      {!demo && <AiNotice status={ai.status} onRecheck={ai.recheck} />}
+      {!demo && <AiNotice status={ai.status} onRecheck={ai.recheck} onStatus={ai.applyStatus} />}
 
       {chatOpen && (
         <ChatPanel
@@ -287,9 +310,14 @@ export function App() {
       {usageOpen && (
         <UsagePage
           status={ai.status}
-          usage={ai.usage}
+          usage={ai.proUsage}
+          apiUsage={ai.apiUsage}
           settings={ai.settings}
           onUpdateSettings={ai.updateSettings}
+          onOpenSettings={() => {
+            setUsageOpen(false)
+            setSettingsOpen(true)
+          }}
           onClose={() => setUsageOpen(false)}
         />
       )}
@@ -298,6 +326,7 @@ export function App() {
           settings={ai.settings}
           status={ai.status}
           onChange={ai.updateSettings}
+          onStatus={ai.applyStatus}
           onClose={() => setSettingsOpen(false)}
         />
       )}

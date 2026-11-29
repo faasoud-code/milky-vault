@@ -1,7 +1,7 @@
 // Every AI call is written down here (time, Pro or API, model, feature, tokens, cost),
 // so the usage badge and the Usage page always know exactly what you used.
 import type { DatabaseSync } from 'node:sqlite'
-import type { AiFeature, AiSource, UsageRecord, UsageSummary } from '@shared/ai'
+import type { AiFeature, AiSource, ApiUsageDetails, UsageRecord, UsageSummary } from '@shared/ai'
 
 /** Start of today, of this week (Monday) and of this month, in your local time. */
 export function periodStarts(now = new Date()): { today: number; week: number; month: number } {
@@ -98,9 +98,63 @@ export class UsageLog {
       today: totals(starts.today),
       week: totals(starts.week),
       month: totals(starts.month),
+      allTime: totals(0),
       byFeatureToday: byFeature(starts.today),
       byFeatureWeek: byFeature(starts.week),
-      recent
+      recent,
+      api: backend === 'api' ? this.apiDetails(now) : undefined
+    }
+  }
+
+  /** Dollars spent on the API since a moment in time (for the budget and the credit balance). */
+  apiSpendSince(since: number): number {
+    const row = this.db
+      .prepare("SELECT COALESCE(SUM(cost_usd), 0) AS cost FROM usage WHERE backend = 'api' AND time >= ?")
+      .get(since) as { cost: number }
+    return row.cost
+  }
+
+  /** The dollar views of the Usage page's API section. Credit/official numbers are added by AiService. */
+  private apiDetails(now: Date): ApiUsageDetails {
+    const { month } = periodStarts(now)
+    const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29).getTime()
+    const rows = this.db
+      .prepare("SELECT time, cost_usd FROM usage WHERE backend = 'api' AND ok = 1 AND time >= ?")
+      .all(dayStart) as Array<{ time: number; cost_usd: number }>
+    const dayKey = (t: number) => {
+      const d = new Date(t)
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    }
+    const perDay = new Map<string, { costUsd: number; requests: number }>()
+    for (let i = 0; i < 30; i++) {
+      perDay.set(dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29 + i).getTime()), { costUsd: 0, requests: 0 })
+    }
+    for (const r of rows) {
+      const entry = perDay.get(dayKey(r.time))
+      if (entry) {
+        entry.costUsd += r.cost_usd
+        entry.requests++
+      }
+    }
+    const group = (column: 'model' | 'feature') =>
+      this.db
+        .prepare(
+          `SELECT ${column} AS key, COALESCE(SUM(cost_usd), 0) AS cost, COUNT(*) AS requests
+           FROM usage WHERE backend = 'api' AND ok = 1 AND time >= ? GROUP BY ${column} ORDER BY cost DESC`
+        )
+        .all(month) as Array<{ key: string; cost: number; requests: number }>
+    const mostExpensive = (
+      this.db
+        .prepare("SELECT * FROM usage WHERE backend = 'api' AND ok = 1 AND time >= ? ORDER BY cost_usd DESC LIMIT 5")
+        .all(dayStart) as unknown as Row[]
+    ).map(toRecord)
+    return {
+      allTimeUsd: this.apiSpendSince(0),
+      perDay: [...perDay.entries()].map(([day, v]) => ({ day, ...v })),
+      byModelMonth: group('model').map((r) => ({ model: r.key, costUsd: r.cost, requests: r.requests })),
+      byFeatureMonth: group('feature').map((r) => ({ feature: r.key as AiFeature, costUsd: r.cost, requests: r.requests })),
+      mostExpensive,
+      creditRemainingUsd: null
     }
   }
 }

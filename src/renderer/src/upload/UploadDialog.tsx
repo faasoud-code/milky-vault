@@ -1,7 +1,14 @@
 // Shown after you drop or pick files: check titles and subjects, then add them to the vault.
 // (In phase 4 the AI will fill in the subject, tags and a summary for you.)
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import type { AiEstimate } from '@shared/ai'
 import type { SubjectInfo, UploadCandidate, UploadResult } from '@shared/types'
+import { money } from '../components/SpendChart'
+
+/** The AI reads at most this much of each file when filing it (TAGGING_EXCERPT_CHARS on the Node side). */
+const TAGGING_CHARS_PER_FILE = 6000
+/** In Pro mode, batches bigger than this get a "large request" warning. */
+const LARGE_PRO_BATCH = 25
 import { Modal } from '../components/Modal'
 import { SubjectPicker } from '../components/SubjectPicker'
 import { usePersistentState } from '../lib/usePersistentState'
@@ -36,6 +43,8 @@ export function UploadDialog({ aiFiles, candidates, subjects, onClose, onImporte
     candidates.map((c) => ({ ...c, title: c.suggestedTitle, subject: lastSubject }))
   )
   const [busy, setBusy] = useState(false)
+  const [estimate, setEstimate] = useState<AiEstimate | null>(null)
+  const [confirmed, setConfirmed] = useState(false)
   const [results, setResults] = useState<UploadResult[] | null>(null)
 
   const supported = rows.filter((r) => r.kind)
@@ -43,7 +52,21 @@ export function UploadDialog({ aiFiles, candidates, subjects, onClose, onImporte
     setRows((list) => list.map((r, i) => (i === index ? { ...r, ...change } : r)))
   const setAllSubjects = (subject: string) => setRows((list) => list.map((r) => ({ ...r, subject })))
 
+  // What filing these with AI will roughly cost (each file is one small tagging request).
+  const aiCount = aiFiles ? rows.filter((r) => r.kind).length : 0
+  useEffect(() => {
+    if (!aiCount) return setEstimate(null)
+    window.vault.aiEstimate('background', TAGGING_CHARS_PER_FILE, 300).then(setEstimate, () => setEstimate(null))
+  }, [aiCount])
+  const totalUsd = estimate?.costUsd !== undefined ? estimate.costUsd * aiCount : undefined
+  const large = !!estimate && (totalUsd !== undefined ? totalUsd > 0.25 : aiCount > LARGE_PRO_BATCH)
+  const needsConfirm = large && !confirmed
+
   async function add() {
+    if (needsConfirm) {
+      setConfirmed(true) // first click shows the warning; the second click goes ahead
+      return
+    }
     setBusy(true)
     try {
       const res = await window.vault.importFiles(
@@ -98,7 +121,7 @@ export function UploadDialog({ aiFiles, candidates, subjects, onClose, onImporte
             Cancel
           </button>
           <button className="button button--primary" onClick={add} disabled={busy || supported.length === 0}>
-            {busy ? 'Adding…' : 'Add to vault'}
+            {busy ? 'Adding…' : confirmed && large ? 'Yes, add them' : 'Add to vault'}
           </button>
         </>
       }
@@ -108,6 +131,14 @@ export function UploadDialog({ aiFiles, candidates, subjects, onClose, onImporte
           <span>Subject for all</span>
           <SubjectPicker value={rows[0]?.subject ?? ''} subjects={subjects} onChange={setAllSubjects} placeholder={emptyLabel} />
         </label>
+      )}
+      {estimate && aiCount > 0 && (
+        <p className={`upload-estimate ${confirmed && large ? 'is-warning' : ''}`}>
+          {totalUsd !== undefined
+            ? `✨ AI filing on the API (${estimate.model.replace(/^claude-/, '')}): about ${money(totalUsd)} for ${aiCount} ${aiCount === 1 ? 'file' : 'files'}.`
+            : `✨ AI filing on your Pro plan: ${aiCount} ${aiCount === 1 ? 'request' : 'requests'}, one at a time, no extra cost.`}
+          {large && (confirmed ? ' This is a large batch. Click again to confirm.' : ' Large batch: you will be asked to confirm.')}
+        </p>
       )}
       <ul className="upload-list">
         {rows.map((row, i) => (

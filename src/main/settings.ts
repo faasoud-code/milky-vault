@@ -1,7 +1,7 @@
 // Your app settings, saved in ~/.config/milky-vault/settings.json (never in the vault or in Git).
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
-import { DEFAULT_AI_SETTINGS, PRO_MODELS, type AiSettings } from '@shared/ai'
+import { API_MODEL_IDS, DEFAULT_AI_SETTINGS, PRO_MODELS, type AiSettings, type ApiModel } from '@shared/ai'
 
 export class SettingsStore {
   private value: AiSettings
@@ -42,11 +42,23 @@ export class SettingsStore {
 function sanitize(s: AiSettings): AiSettings {
   const model = (m: unknown, fallback: AiSettings['proChatModel']) =>
     (PRO_MODELS as readonly unknown[]).includes(m) ? (m as AiSettings['proChatModel']) : fallback
+  const apiModel = (m: unknown, fallback: ApiModel) =>
+    (API_MODEL_IDS as readonly unknown[]).includes(m) ? (m as ApiModel) : fallback
+  const money = (v: unknown) => (typeof v === 'number' && isFinite(v) && v >= 0 ? Math.round(v * 100) / 100 : null)
+  const time = (v: unknown) => (typeof v === 'number' && isFinite(v) && v > 0 ? v : null)
   return {
     source: s.source === 'api' ? 'api' : 'pro',
     proChatModel: model(s.proChatModel, DEFAULT_AI_SETTINGS.proChatModel),
     proBackgroundModel: model(s.proBackgroundModel, DEFAULT_AI_SETTINGS.proBackgroundModel),
     autoTagUploads: s.autoTagUploads !== false,
-    backgroundPaused: s.backgroundPaused === true
+    backgroundPaused: s.backgroundPaused === true,
+    apiChatModel: apiModel(s.apiChatModel, DEFAULT_AI_SETTINGS.apiChatModel),
+    apiBackgroundModel: apiModel(s.apiBackgroundModel, DEFAULT_AI_SETTINGS.apiBackgroundModel),
+    apiForBackground: s.apiForBackground === true,
+    monthlyBudgetUsd: money(s.monthlyBudgetUsd),
+    pauseApiAtBudget: s.pauseApiAtBudget !== false,
+    creditBalanceUsd: money(s.creditBalanceUsd),
+    creditSetAt: time(s.creditSetAt),
+    returnToProAt: time(s.returnToProAt)
   }
 }
