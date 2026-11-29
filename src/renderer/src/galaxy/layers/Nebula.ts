@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import type { Theme } from '../../theme/theme'
 import { scatterNearArm, type GalaxyLayout, type LayoutParams } from '../layout'
-import { seededRandom } from '../random'
+import { hashString, seededRandom } from '../random'
 import { nebulaTexture } from '../textures'
 import type { Layer } from './Layer'
 
@@ -12,13 +12,13 @@ export class Nebula implements Layer {
   private materials: THREE.SpriteMaterial[] = []
 
   constructor(layout: GalaxyLayout, colors: Map<string, string>, theme: Theme, params: LayoutParams) {
-    const rand = seededRandom(99)
     const arms = layout.arms.length
       ? layout.arms
       : [{ subject: '', angle: 0.4, length: params.coreRadius * 5, count: 0 }]
     const outer = Math.max(layout.radius, params.coreRadius * 5)
 
     for (const arm of arms) {
+      const rand = seededRandom(hashString(arm.subject) ^ 99) // same clouds for a subject every time
       const clouds = 2 + Math.min(6, Math.floor(Math.sqrt(arm.count)))
       for (let k = 0; k < clouds; k++) {
         const r = params.coreRadius * 1.5 + rand() * Math.max(arm.length, outer * 0.6)

@@ -39,6 +39,40 @@ export interface VaultSnapshot {
   gitAvailable: boolean
 }
 
+/** A file picked or dropped for upload, before it is added to the vault. */
+export interface UploadCandidate {
+  path: string
+  name: string
+  /** 'pdf' | 'docx' | 'markdown' | 'text' | 'image', or null when the type is not supported. */
+  kind: string | null
+  size: number
+  suggestedTitle: string
+}
+
+/** What the user confirmed in the upload dialog. */
+export interface UploadItem {
+  path: string
+  title: string
+  /** Folder, e.g. "school/math". Empty = vault root ("general"). */
+  subject: string
+}
+
+export interface UploadResult {
+  path: string
+  title: string
+  ok: boolean
+  noteId?: string
+  error?: string
+  warning?: string
+}
+
+export interface NewNoteInput {
+  title: string
+  subject: string
+  body: string
+  tags: string[]
+}
+
 export interface NoteContent {
   meta: NoteMeta
   /** Markdown ready for display: frontmatter removed, [[wikilinks]] turned into normal links. */

@@ -4,8 +4,8 @@ export function EmptyHint({ vaultPath }: { vaultPath: string }) {
     <div className="glass empty-hint">
       <p>Your galaxy is waiting for its first stars.</p>
       <p className="muted">
-        Add Markdown notes to <code>{vaultPath}</code>, for example <code>school/math/derivatives.md</code>, and
-        reopen the app. Uploading from here comes next.
+        Drop files anywhere on this window, press <strong>Upload</strong>, or <strong>Ctrl+N</strong> for a quick
+        note. Notes you put in <code>{vaultPath}</code> yourself appear too.
       </p>
     </div>
   )

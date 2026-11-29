@@ -1,12 +1,14 @@
 // The glass side panel that shows the note you clicked.
 import { useEffect, useMemo, useState } from 'react'
-import Markdown from 'react-markdown'
+import Markdown, { defaultUrlTransform } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { NOTE_LINK_PREFIX } from '@shared/api'
+import { FILE_LINK_PREFIX, NOTE_LINK_PREFIX, VAULT_IMAGE_PREFIX } from '@shared/api'
 import type { NoteContent, NoteMeta, SubjectInfo } from '@shared/types'
 
 interface Props {
   noteId: string
+  /** Changes whenever the vault changes, so an edited note is shown fresh. */
+  version: number
   notes: NoteMeta[]
   subjects: SubjectInfo[]
   colorOf(subjectId: string): string
@@ -15,7 +17,7 @@ interface Props {
   onClose(): void
 }
 
-export function NotePanel({ noteId, notes, subjects, colorOf, canOpenFiles, onOpenNote, onClose }: Props) {
+export function NotePanel({ noteId, version, notes, subjects, colorOf, canOpenFiles, onOpenNote, onClose }: Props) {
   const [content, setContent] = useState<NoteContent | null>(null)
   const [error, setError] = useState<string | null>(null)
   const meta = notes.find((n) => n.id === noteId)
@@ -30,7 +32,7 @@ export function NotePanel({ noteId, notes, subjects, colorOf, canOpenFiles, onOp
     return () => {
       cancelled = true
     }
-  }, [noteId])
+  }, [noteId, version])
 
   // Notes that link here ("backlinks").
   const backlinks = useMemo(() => notes.filter((n) => n.links.includes(noteId)), [notes, noteId])
@@ -60,7 +62,9 @@ export function NotePanel({ noteId, notes, subjects, colorOf, canOpenFiles, onOp
       <div className="note-panel__meta">
         <span>{new Date(meta.created).toLocaleDateString(undefined, { dateStyle: 'medium' })}</span>
         <span className="dot-sep">·</span>
-        <span>{meta.words.toLocaleString()} words</span>
+        <span>
+          {meta.words.toLocaleString()} {meta.words === 1 ? 'word' : 'words'}
+        </span>
       </div>
       {meta.tags.length > 0 && (
         <div className="tags">
@@ -79,6 +83,7 @@ export function NotePanel({ noteId, notes, subjects, colorOf, canOpenFiles, onOp
         {content && (
           <Markdown
             remarkPlugins={[remarkGfm]}
+            urlTransform={safeUrl}
             components={{
               a: ({ href, children }) => (
                 <a
@@ -88,6 +93,8 @@ export function NotePanel({ noteId, notes, subjects, colorOf, canOpenFiles, onOp
                     if (!href) return
                     if (href.startsWith(NOTE_LINK_PREFIX)) {
                       onOpenNote(decodeURIComponent(href.slice(NOTE_LINK_PREFIX.length)))
+                    } else if (href.startsWith(FILE_LINK_PREFIX)) {
+                      window.vault.openVaultFile(decodeURI(href.slice(FILE_LINK_PREFIX.length)))
                     } else if (/^https?:\/\//i.test(href)) {
                       window.vault.openExternal(href)
                     }
@@ -96,8 +103,13 @@ export function NotePanel({ noteId, notes, subjects, colorOf, canOpenFiles, onOp
                   {children}
                 </a>
               ),
-              // Images from the vault come in phase 2; for now just show their description.
-              img: ({ alt }) => <span className="muted">[image{alt ? `: ${alt}` : ''}]</span>
+              // Only images from inside the vault are shown (nothing is loaded from the internet).
+              img: ({ src, alt }) =>
+                typeof src === 'string' && src.startsWith(VAULT_IMAGE_PREFIX) ? (
+                  <img src={src} alt={alt ?? ''} loading="lazy" />
+                ) : (
+                  <span className="muted">[image{alt ? `: ${alt}` : ''}]</span>
+                )
             }}
           >
             {content.displayMarkdown}
@@ -116,6 +128,11 @@ export function NotePanel({ noteId, notes, subjects, colorOf, canOpenFiles, onOp
 
       {canOpenFiles && (
         <footer className="note-panel__footer">
+          {meta.source && (
+            <button className="text-button" onClick={() => window.vault.openVaultFile(meta.source!)}>
+              Open original
+            </button>
+          )}
           <button className="text-button" onClick={() => window.vault.openNoteFile(noteId)}>
             Open in editor
           </button>
@@ -126,6 +143,12 @@ export function NotePanel({ noteId, notes, subjects, colorOf, canOpenFiles, onOp
       )}
     </aside>
   )
+}
+
+/** Lets our own vault:// image addresses through; everything else gets react-markdown's normal safety check. */
+function safeUrl(url: string): string {
+  if (url.startsWith(VAULT_IMAGE_PREFIX)) return url
+  return defaultUrlTransform(url)
 }
 
 function LinkList(props: { title: string; notes: NoteMeta[]; colorOf(s: string): string; onOpen(id: string): void }) {

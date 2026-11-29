@@ -10,6 +10,7 @@ const vertexShader = /* glsl */ `
   uniform float uMinSize;
   uniform float uHover;     // index of the star under the mouse, or -1
   uniform float uSelected;  // index of the open note's star, or -1
+  uniform float uBirthDuration; // seconds a new star takes to travel from the core to its place
   attribute vec3 aColor;
   attribute float aSize;
   attribute float aPhase;   // 0..1, makes each star twinkle at its own rhythm
@@ -20,20 +21,37 @@ const vertexShader = /* glsl */ `
   varying float vFlash;
 
   void main() {
-    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    float age = uTime - aBorn;
+    vColor = aColor;
+    vBright = 0.0;
+    vFlash = 0.0;
+    if (age < 0.0) {
+      // Waiting to be born (when many notes arrive at once they appear one after another).
+      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      gl_PointSize = 0.0;
+      return;
+    }
+
+    // Star birth: a flash at the galaxy core, then the star drifts out to its place in its arm.
+    vec3 pos = position;
+    float flash = 0.0;
+    if (age < uBirthDuration) {
+      float t = age / uBirthDuration;
+      float travel = smoothstep(0.12, 1.0, t);
+      pos = mix(vec3(0.0), position, travel);
+      pos.y += sin(travel * 3.14159) * length(position.xz) * 0.12; // a gentle arc
+      flash = exp(-age * 2.2) + 0.35 * (1.0 - t);
+    }
+
+    vec4 mv = modelViewMatrix * vec4(pos, 1.0);
     float twinkle = 1.0 + uTwinkle * sin(uTime * (0.6 + aPhase * 1.8) + aPhase * 40.0);
     float focus = (abs(aIndex - uHover) < 0.5 || abs(aIndex - uSelected) < 0.5) ? 1.9 : 1.0;
-
-    // Star birth: a bright flash that fades over ~2 seconds.
-    float age = uTime - aBorn;
-    float flash = age >= 0.0 && age < 2.5 ? exp(-age * 2.0) : 0.0;
 
     float size = aSize * uSizeScale * focus * twinkle * (1.0 + flash * 5.0);
     gl_PointSize = max(uMinSize, size * uPixelRatio * (300.0 / -mv.z));
     gl_Position = projectionMatrix * mv;
-    vColor = aColor;
     vBright = twinkle * (focus > 1.0 ? 1.4 : 1.0);
-    vFlash = flash;
+    vFlash = min(flash, 1.0);
   }
 `
 
@@ -73,6 +91,7 @@ export function createStarMaterial(o: StarMaterialOptions): THREE.ShaderMaterial
       uMinSize: { value: o.minSize ?? 1 },
       uHover: { value: -1 },
       uSelected: { value: -1 },
+      uBirthDuration: { value: 3 },
       uGlow: { value: o.glow },
       uOpacity: { value: o.opacity }
     },

@@ -7,15 +7,17 @@ Python: explain changes simply, keep files small and well named, comment the "wh
 ## Layout
 - `src/shared/` - types and the IPC contract (`api.ts`) used by both sides. Add fields here first.
 - `src/main/` - Node side. `index.ts` (window), `ipc.ts` (handlers), `config.ts` (paths, folder rules),
-  `vault/` (scanner, markdown parsing, link resolution, git, first-run templates, demo data).
-  `FileVault` and `DemoVault` both implement `VaultSource`.
+  `vault/` (scanner, markdown parsing, link resolution, git, watcher, first-run templates, demo data),
+  `import/` (file types, PDF/Word extraction, writing notes + originals), `protocol.ts` (vault:// images).
+  `FileVault` and `DemoVault` both implement `VaultSource`. Git commands are serialized in `git.ts`.
+  The watcher sends `vault:changed`; the renderer reloads the snapshot and new ids get the birth animation.
 - `src/preload/index.ts` - exposes `window.vault` (exactly `VaultApi`). Renderer is sandboxed, no Node.
 - `src/renderer/src/`
   - `theme/theme.ts` - THE single place for colors, fonts, glow, speeds. Never hard-code style values elsewhere;
     UI values reach CSS as variables via `applyTheme.ts`.
   - `galaxy/` - engine. `GalaxyScene.ts` (camera, input, loop) composes `layers/*` (each implements `Layer`).
     `layout.ts` is pure math (tested). One shared point shader in `shaders.ts`.
-  - `hud/` small overlay widgets, `panels/` side panels, `lib/` hooks.
+  - `hud/` overlay widgets, `panels/` side panels, `upload/` drop/upload/quick note, `components/` shared UI, `lib/` hooks.
 - `tests/` - vitest unit tests for pure logic.
 - `scripts/install-launcher.sh` writes `~/.local/bin/vault` + `.desktop` entry; `make-icon.py` makes the icon.
 
@@ -28,13 +30,14 @@ Python: explain changes simply, keep files small and well named, comment the "wh
 - Node/npm live in `~/.local/bin` (user install). Install packages with
   `npm install --before=<date two weeks ago>` (exact versions pinned via .npmrc).
 - Verify UI changes with the screenshot helper:
-  `MILKY_SCREENSHOT=/path/shot.png [MILKY_DEMO=1] [MILKY_VAULT_DIR=...] [MILKY_SCREENSHOT_SELECT=<note id>] npx electron .`
+  `MILKY_SCREENSHOT=/path/shot.png [MILKY_DEMO=1] [MILKY_VAULT_DIR=...] [MILKY_SCREENSHOT_SELECT=<note id>]`
+  `[MILKY_SCREENSHOT_EVAL="__dropFiles([...])" | "__quickNote()" | "window.vault.importFiles([...])"] npx electron .`
   (after `npm run build`). Test against a scratch vault via `MILKY_VAULT_DIR`, not the real `~/vault`.
 - Check: `npm test && npm run typecheck && npm run build`.
 
 ## Build phases (owner approves each before the next)
 1. skeleton + `vault` command + galaxy of existing notes  ← done
-2. upload + note storage + star-birth animation
+2. upload + note storage + star-birth animation (+ quick note Ctrl+N, live watcher)  ← done
 3. search (no AI)
 4. AI provider layer (Claude Code `claude -p`, Pro plan) + usage tracker + tagging/summaries + chat
 5. optional Anthropic API backend + dollar cost tracking + budget

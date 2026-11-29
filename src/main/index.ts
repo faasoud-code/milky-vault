@@ -4,8 +4,12 @@ import { join } from 'node:path'
 import { VAULT_DIR } from './config'
 import { maybeTakeScreenshot } from './devScreenshot'
 import { registerIpc } from './ipc'
+import { handleVaultProtocol, registerVaultScheme } from './protocol'
 import { DemoVault } from './vault/demo'
+import { commitAll } from './vault/git'
 import { FileVault, type VaultSource } from './vault/service'
+import { watchVault } from './vault/watcher'
+import { IPC } from '@shared/api'
 
 const isDemo = process.argv.includes('--demo') || process.env.MILKY_DEMO === '1'
 
@@ -61,6 +65,34 @@ function createWindow(): void {
   mainWindow.on('closed', () => (mainWindow = null))
 }
 
+/** Edits made outside the app (Obsidian, an editor) are saved to Git after things go quiet. */
+const AUTO_COMMIT_DELAY_MS = 2 * 60_000
+let pendingCommit: NodeJS.Timeout | undefined
+
+function startWatching(vaultDir: string): void {
+  watchVault(vaultDir, () => {
+    mainWindow?.webContents.send(IPC.vaultChanged)
+    clearTimeout(pendingCommit)
+    pendingCommit = setTimeout(() => {
+      pendingCommit = undefined
+      commitAll(vaultDir, 'Save edited notes').catch((e) => console.warn('[git]', e.message))
+    }, AUTO_COMMIT_DELAY_MS)
+  })
+
+  // Closing the app saves any edits that were still waiting to be committed.
+  app.on('before-quit', (event) => {
+    if (!pendingCommit) return
+    clearTimeout(pendingCommit)
+    pendingCommit = undefined
+    event.preventDefault()
+    commitAll(vaultDir, 'Save edited notes')
+      .catch((e) => console.warn('[git]', e.message))
+      .finally(() => app.quit())
+  })
+}
+
+registerVaultScheme() // must happen before the app is ready
+
 // Typing `vault` while the app is open brings the existing window to the front.
 if (!app.requestSingleInstanceLock()) {
   app.quit()
@@ -79,7 +111,9 @@ if (!app.requestSingleInstanceLock()) {
       const vault = new FileVault(VAULT_DIR)
       await vault.init()
       source = vault
+      startWatching(VAULT_DIR)
     }
+    handleVaultProtocol(source.writableDir)
     registerIpc(source)
     createWindow()
   })

@@ -3,12 +3,12 @@
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { isAbsolute, join, normalize, relative, sep } from 'node:path'
-import { NOTE_LINK_PREFIX } from '@shared/api'
+import { FILE_LINK_PREFIX, NOTE_LINK_PREFIX, VAULT_IMAGE_PREFIX } from '@shared/api'
 import type { NoteContent, VaultSnapshot } from '@shared/types'
 import { ensureRepo, isGitAvailable } from './git'
 import { addWelcomeNote, ensureVault } from './init'
 import { LinkResolver } from './links'
-import { parseNote, stripTitleHeading, wikilinksToMarkdown } from './markdown'
+import { parseNote, rewriteRelativeImages, stripTitleHeading, wikilinksToMarkdown } from './markdown'
 import { scanVault, toMeta } from './scanner'
 
 /** Anything that can supply notes: the real vault, or the demo galaxy. */
@@ -17,12 +17,20 @@ export interface VaultSource {
   readNote(id: string): Promise<NoteContent>
   /** Absolute file path of a note, or null if it is not a real file. */
   notePath(id: string): string | null
+  /** Absolute path of any file inside the vault (e.g. "files/a.pdf"), or null. */
+  filePath(rel: string): string | null
+  /** Folder of the vault, or null in demo mode (nothing can be written). */
+  readonly writableDir: string | null
 }
 
 export class FileVault implements VaultSource {
   private resolver = new LinkResolver([])
 
   constructor(readonly vaultDir: string) {}
+
+  get writableDir(): string {
+    return this.vaultDir
+  }
 
   /** Creates the folders on first run and starts Git history. */
   async init(): Promise<void> {
@@ -45,13 +53,19 @@ export class FileVault implements VaultSource {
     }
   }
 
-  /** Safety check: only .md files inside the vault can be read. */
-  notePath(id: string): string | null {
-    if (typeof id !== 'string' || !id.toLowerCase().endsWith('.md') || isAbsolute(id)) return null
-    const full = normalize(join(this.vaultDir, id))
+  /** Safety check: only files inside the vault can be reached. */
+  filePath(relPath: string): string | null {
+    if (typeof relPath !== 'string' || !relPath || isAbsolute(relPath)) return null
+    const full = normalize(join(this.vaultDir, relPath))
     const rel = relative(this.vaultDir, full)
     if (!rel || rel.startsWith('..') || isAbsolute(rel)) return null
     return full.split('/').join(sep)
+  }
+
+  /** Like filePath, but only for .md notes. */
+  notePath(id: string): string | null {
+    if (typeof id !== 'string' || !id.toLowerCase().endsWith('.md')) return null
+    return this.filePath(id)
   }
 
   async readNote(id: string): Promise<NoteContent> {
@@ -60,14 +74,15 @@ export class FileVault implements VaultSource {
     const raw = await readFile(path, 'utf8')
     const parsed = parseNote(id, raw)
     const meta = toMeta(parsed, 0, 0, this.resolver)
-    const body = stripTitleHeading(parsed.body, parsed.title)
+    const body = rewriteRelativeImages(stripTitleHeading(parsed.body, parsed.title), id, VAULT_IMAGE_PREFIX)
     return {
       meta,
-      displayMarkdown: wikilinksToMarkdown(
-        body,
-        (target) => this.resolver.resolve(target, id),
-        NOTE_LINK_PREFIX
-      )
+      displayMarkdown: wikilinksToMarkdown(body, {
+        resolve: (target) => this.resolver.resolve(target, id),
+        notePrefix: NOTE_LINK_PREFIX,
+        filePrefix: FILE_LINK_PREFIX,
+        imagePrefix: VAULT_IMAGE_PREFIX
+      })
     }
   }
 }

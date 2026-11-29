@@ -29,8 +29,20 @@ async function identityArgs(vaultDir: string): Promise<string[]> {
   return email ? [] : ['-c', 'user.name=Milky Vault', '-c', 'user.email=milky-vault@localhost']
 }
 
+// Git commands run one at a time; two at once would clash over Git's lock file.
+let queue: Promise<unknown> = Promise.resolve()
+function serial<T>(task: () => Promise<T>): Promise<T> {
+  const next = queue.then(task, task)
+  queue = next.catch(() => undefined)
+  return next
+}
+
 /** Saves every change in the vault as one commit. Returns false if nothing changed. */
-export async function commitAll(vaultDir: string, message: string): Promise<boolean> {
+export function commitAll(vaultDir: string, message: string): Promise<boolean> {
+  return serial(() => commitNow(vaultDir, message))
+}
+
+async function commitNow(vaultDir: string, message: string): Promise<boolean> {
   if (!(await isGitAvailable()) || !existsSync(join(vaultDir, '.git'))) return false
   await git(vaultDir, ['add', '-A'])
   const status = await git(vaultDir, ['status', '--porcelain'])
@@ -43,7 +55,7 @@ export async function commitAll(vaultDir: string, message: string): Promise<bool
 export async function ensureRepo(vaultDir: string): Promise<boolean> {
   if (!(await isGitAvailable())) return false
   if (!existsSync(join(vaultDir, '.git'))) {
-    await git(vaultDir, ['init', '-q', '-b', 'main'])
+    await serial(() => git(vaultDir, ['init', '-q', '-b', 'main']))
   }
   await commitAll(vaultDir, 'Vault snapshot (opened Milky Vault)')
   return true

@@ -116,31 +116,66 @@ export function parseNote(id: string, raw: string): ParsedNote {
   }
 }
 
+export interface DisplayLinks {
+  /** Note id for a link target, or undefined if no such note exists. */
+  resolve: (target: string) => string | undefined
+  /** Prefix for links to notes, e.g. "#note=". */
+  notePrefix: string
+  /** Prefix for links to other vault files (opened in their own app), e.g. "#file=". */
+  filePrefix: string
+  /** Prefix for images, e.g. "vault://file/". */
+  imagePrefix: string
+}
+
+const IMAGE_EXT = /\.(png|jpe?g|gif|webp|svg)$/i
+
+/** "lecture.pdf" (written in a note) -> "files/lecture.pdf"; paths with a folder stay as they are. */
+function vaultFilePath(target: string): string {
+  const clean = target.replace(/^\/+/, '')
+  return clean.includes('/') ? clean : `files/${clean}`
+}
+
 /**
- * Turns [[Target|Alias]] into [Alias](#note=<id>) so the panel can show clickable links.
- * `resolve` returns the note id for a target, or undefined if no such note exists.
+ * Prepares a note for the side panel:
+ * [[Note|Alias]] -> [Alias](#note=<id>), ![[photo.png]] -> an image, [[files/x.pdf]] -> a link that opens the file.
  */
-export function wikilinksToMarkdown(
-  body: string,
-  resolve: (target: string) => string | undefined,
-  linkPrefix: string
-): string {
+export function wikilinksToMarkdown(body: string, links: DisplayLinks): string {
   // Leave code blocks untouched.
   return body
     .split(/(```[\s\S]*?```)/g)
     .map((part, i) => {
       if (i % 2 === 1) return part
       return part.replace(
-        /!?\[\[([^\]|#^]+)(?:[#^][^\]|]*)?(?:\|([^\]]*))?\]\]/g,
-        (_all, target: string, alias: string | undefined) => {
-          const label = (alias ?? target).trim()
-          const id = resolve(target.trim())
+        /(!?)\[\[([^\]|#^]+)(?:[#^][^\]|]*)?(?:\|([^\]]*))?\]\]/g,
+        (_all, bang: string, rawTarget: string, alias: string | undefined) => {
+          const target = rawTarget.trim()
+          const label = (alias ?? target.split('/').pop() ?? target).trim()
+          const hasExtension = /\.[a-z0-9]+$/i.test(target) && !/\.md$/i.test(target)
+          if (hasExtension) {
+            const path = encodeURI(vaultFilePath(target))
+            if (bang && IMAGE_EXT.test(target)) return `![${label}](${links.imagePrefix}${path})`
+            return `[${label}](${links.filePrefix}${path})`
+          }
+          const id = links.resolve(target)
           // Unknown targets are shown in italics instead of as a broken link.
-          return id ? `[${label}](${linkPrefix}${encodeURIComponent(id)})` : `*${label}*`
+          return id ? `[${label}](${links.notePrefix}${encodeURIComponent(id)})` : `*${label}*`
         }
       )
     })
     .join('')
+}
+
+/** Normal Markdown images with a relative path (![](../../files/a.png)) -> vault images. */
+export function rewriteRelativeImages(body: string, noteId: string, imagePrefix: string): string {
+  const noteDir = noteId.split('/').slice(0, -1)
+  return body.replace(/!\[([^\]]*)\]\((?!https?:|data:|[a-z]+:\/\/)<?([^)\s>]+)>?\)/gi, (all, alt: string, src: string) => {
+    const parts = [...(src.startsWith('/') ? [] : noteDir)]
+    for (const seg of decodeURI(src).split('/')) {
+      if (seg === '..') parts.pop()
+      else if (seg && seg !== '.') parts.push(seg)
+    }
+    return parts.length ? `![${alt}](${imagePrefix}${encodeURI(parts.join('/'))})` : all
+  })
 }
 
 /** Removes a leading "# Title" when it repeats the note title (the panel shows the title already). */

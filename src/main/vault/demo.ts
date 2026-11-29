@@ -85,7 +85,13 @@ export class DemoVault implements VaultSource {
     }
   }
 
+  readonly writableDir = null
+
   notePath(): string | null {
+    return null
+  }
+
+  filePath(): string | null {
     return null
   }
 }

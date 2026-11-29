@@ -4,6 +4,7 @@ import {
   extractInlineTags,
   extractLinks,
   parseNote,
+  rewriteRelativeImages,
   stripTitleHeading,
   subjectDisplayName,
   subjectFromId,
@@ -65,8 +66,22 @@ describe('links', () => {
     expect(resolver.resolve('Nope', 'x.md')).toBeUndefined()
   })
   it('turns wikilinks into panel links', () => {
-    const out = wikilinksToMarkdown('A [[Derivatives|derivs]] and [[Missing]].', (t) => resolver.resolve(t, 'school/math/limits.md'), '#note=')
+    const links = {
+      resolve: (t: string) => resolver.resolve(t, 'school/math/limits.md'),
+      notePrefix: '#note=',
+      filePrefix: '#file=',
+      imagePrefix: 'vault://file/'
+    }
+    const out = wikilinksToMarkdown('A [[Derivatives|derivs]] and [[Missing]].', links)
     expect(out).toBe('A [derivs](#note=school%2Fmath%2Fderivatives.md) and *Missing*.')
+    expect(wikilinksToMarkdown('![[files/my photo.png]] [[files/lecture.pdf]] ![[x.jpg]]', links)).toBe(
+      '![my photo.png](vault://file/files/my%20photo.png) [lecture.pdf](#file=files/lecture.pdf) ![x.jpg](vault://file/files/x.jpg)'
+    )
+  })
+  it('points relative images at the vault', () => {
+    expect(rewriteRelativeImages('![a](../../files/a.png) ![b](https://x.com/b.png)', 'school/math/n.md', 'vault://file/')).toBe(
+      '![a](vault://file/files/a.png) ![b](https://x.com/b.png)'
+    )
   })
   it('strips a repeated title heading', () => {
     expect(stripTitleHeading('# Hello\nbody', 'Hello')).toBe('body')

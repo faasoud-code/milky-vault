@@ -20,7 +20,8 @@ with [Obsidian](https://obsidian.md), and versioned with Git so nothing is ever 
 | 🌠 | 3D galaxy of your notes: rotate, zoom, hover for titles, click to fly in and read | ✅ Phase 1 |
 | 🎨 | One colour per subject, glowing links between related notes, calm mode | ✅ Phase 1 |
 | 💻 | `vault` terminal command and app-menu entry | ✅ Phase 1 |
-| 📥 | Drag & drop upload (PDF, Word, Markdown, images) with a star-birth animation | 🚧 Phase 2 |
+| 📥 | Drag & drop upload (PDF, Word, Markdown, text, images), quick notes, star-birth animation | ✅ Phase 2 |
+| 🔄 | Live galaxy: notes added anywhere (Obsidian, an editor) appear instantly; every change saved to Git | ✅ Phase 2 |
 | 🔎 | Instant search (`Ctrl+K`) by words and meaning, no AI needed | 🔜 Phase 3 |
 | 🤖 | AI tagging, summaries and chat with your vault (Claude Pro via Claude Code) | 🔜 Phase 4 |
 | 💳 | Optional Anthropic API backend with a cost tracker and budget | 🔜 Phase 5 |
@@ -45,6 +46,8 @@ vault                      # opens the app (first run creates ~/vault)
 
 | Do this | To |
 |---|---|
+| Drag files onto the window | Upload them (or press **Upload** / `Ctrl+O`) |
+| `Ctrl+N` | Write a quick note |
 | Drag / scroll | Rotate / zoom the galaxy |
 | Hover a star | See the note's title |
 | Click a star | Fly to it and open the note |
@@ -84,19 +87,22 @@ Built with **Electron · TypeScript · React · Vite · Three.js**.
 milky-vault/
 ├── src/
 │   ├── main/                Node side: window, file access, Git
-│   │   ├── vault/           reading notes, links, first-run setup, demo data
+│   │   ├── vault/           reading notes, links, watcher, Git, first-run setup, demo data
+│   │   ├── import/          uploads: PDF/Word text extraction, saving notes and originals
 │   │   ├── config.ts        vault location and folder rules
 │   │   └── ipc.ts           what the window is allowed to ask for
 │   ├── preload/             safe bridge: exposes window.vault
 │   ├── renderer/src/        the window (React)
 │   │   ├── galaxy/          3D engine: scene, layout math, shaders
 │   │   │   └── layers/      stars, links, dust, nebula, core, background
-│   │   ├── hud/             small overlay widgets (counter, calm toggle)
+│   │   ├── hud/             small overlay widgets (counter, buttons, messages)
 │   │   ├── panels/          side panels (note reader)
+│   │   ├── upload/          drop overlay, upload dialog, quick note
+│   │   ├── components/      shared pieces (pop-up window, subject picker)
 │   │   ├── theme/           ⭐ theme.ts: every colour, size and speed
 │   │   └── styles/          CSS (uses the theme's variables)
 │   └── shared/              types + the main ↔ window contract
-├── tests/                   unit tests (vitest)
+├── tests/                   unit tests (vitest) + sample PDF/Word files
 ├── scripts/                 launcher installer, icon generator
 ├── resources/               app icon
 └── docs/images/             screenshots for this page

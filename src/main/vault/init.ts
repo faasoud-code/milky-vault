@@ -1,5 +1,6 @@
 // Creates the vault folder structure the first time the app runs.
 import { mkdir, writeFile } from 'node:fs/promises'
+import { localTimestamp } from '../import/noteFiles'
 import { join } from 'node:path'
 import {
   VAULT_CLAUDE_MD,
@@ -31,6 +32,5 @@ export async function ensureVault(vaultDir: string): Promise<void> {
 
 /** Adds the welcome note only to a vault that was just created (so deleting it sticks). */
 export async function addWelcomeNote(vaultDir: string): Promise<void> {
-  const now = new Date().toISOString().slice(0, 19)
-  await writeIfMissing(join(vaultDir, 'welcome-to-your-galaxy.md'), WELCOME_NOTE(now))
+  await writeIfMissing(join(vaultDir, 'welcome-to-your-galaxy.md'), WELCOME_NOTE(localTimestamp()))
 }

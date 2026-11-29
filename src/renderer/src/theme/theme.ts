@@ -65,6 +65,8 @@ export const theme = {
   animation: {
     flyDuration: 1.4, // seconds for the camera to fly to a star
     flyDistance: 26, // how close the camera stops to a star
+    birthDuration: 3.2, // seconds a new star takes to fly from the core to its place
+    birthStagger: 0.25, // seconds between births when many notes arrive at once
     hoverRadius: 14 // px, how close the mouse must be to a star to select it
   },
 
@@ -72,7 +74,8 @@ export const theme = {
   calm: {
     rotationFactor: 0.2, // galaxy turns at 20% speed
     twinkle: 0,
-    flyDuration: 0.5
+    flyDuration: 0.5,
+    birthDuration: 1.2
   }
 }
 

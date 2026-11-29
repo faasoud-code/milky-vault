@@ -5,6 +5,8 @@ import { theme } from '../theme/theme'
 import { GalaxyScene } from './GalaxyScene'
 
 interface Props {
+  /** False until the vault has loaded (the galaxy waits, so the first notes are not "born"). */
+  ready: boolean
   notes: NoteMeta[]
   subjects: SubjectInfo[]
   selectedId: string | null
@@ -17,7 +19,7 @@ interface Props {
   onReady?(scene: GalaxyScene): void
 }
 
-export function GalaxyView({ notes, subjects, selectedId, calm, rightInset, onSelect, onFps, onReady }: Props) {
+export function GalaxyView({ ready, notes, subjects, selectedId, calm, rightInset, onSelect, onFps, onReady }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const labelRef = useRef<HTMLDivElement>(null)
   const sceneRef = useRef<GalaxyScene | null>(null)
@@ -49,9 +51,10 @@ export function GalaxyView({ notes, subjects, selectedId, calm, rightInset, onSe
   }, [])
 
   useEffect(() => {
-    sceneRef.current?.setData(notes, subjects)
-    if (sceneRef.current) callbacks.current.onReady?.(sceneRef.current)
-  }, [notes, subjects])
+    if (!ready || !sceneRef.current) return
+    sceneRef.current.setData(notes, subjects)
+    callbacks.current.onReady?.(sceneRef.current)
+  }, [ready, notes, subjects])
 
   useEffect(() => sceneRef.current?.select(selectedId), [selectedId])
   useEffect(() => sceneRef.current?.setCalm(calm), [calm])

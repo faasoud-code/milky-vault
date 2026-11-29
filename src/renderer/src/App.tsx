@@ -1,46 +1,130 @@
 // The whole window: the galaxy in the back, small glass panels on top.
 // Each piece is its own component, so features can be added or removed easily.
-import { useCallback, useEffect, useState } from 'react'
-import type { VaultSnapshot } from '@shared/types'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { UploadCandidate, UploadResult, VaultSnapshot } from '@shared/types'
 import type { GalaxyScene } from './galaxy/GalaxyScene'
 import { GalaxyView } from './galaxy/GalaxyView'
-import { CalmToggle } from './hud/CalmToggle'
+import { ActionButtons } from './hud/ActionButtons'
 import { EmptyHint } from './hud/EmptyHint'
 import { FpsMeter } from './hud/FpsMeter'
 import { StatsCounter } from './hud/StatsCounter'
+import { Toasts } from './hud/Toasts'
+import { useToasts } from './lib/toasts'
 import { usePersistentState } from './lib/usePersistentState'
 import { NotePanel } from './panels/NotePanel'
 import { theme } from './theme/theme'
+import { DropOverlay } from './upload/DropOverlay'
+import { QuickNote } from './upload/QuickNote'
+import { UploadDialog } from './upload/UploadDialog'
 
 export function App() {
   const [snapshot, setSnapshot] = useState<VaultSnapshot | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
+  /** Goes up every time the vault changes, so open panels can reload. */
+  const [version, setVersion] = useState(0)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [calm, setCalm] = usePersistentState('calm', false)
   const [showFps, setShowFps] = useState(false)
   const [fps, setFps] = useState(0)
   const [scene, setScene] = useState<GalaxyScene | null>(null)
+  const [uploadFiles, setUploadFiles] = useState<UploadCandidate[] | null>(null)
+  const [quickNoteOpen, setQuickNoteOpen] = useState(false)
+  const { toasts, push: toast, dismiss } = useToasts()
+  const knownIds = useRef<Set<string> | null>(null)
+
+  // Load the vault, and reload whenever it changes on disk (from this app or anywhere else).
+  const reload = useCallback(async () => {
+    try {
+      const next = await window.vault.getSnapshot()
+      const before = knownIds.current
+      knownIds.current = new Set(next.notes.map((n) => n.id))
+      setSnapshot(next)
+      setVersion((v) => v + 1)
+      setSelectedId((id) => (id && !knownIds.current!.has(id) ? null : id)) // the open note was deleted
+
+      if (before) {
+        const born = next.notes.filter((n) => !before.has(n.id))
+        if (born.length === 1) {
+          toast({
+            text: `✦ A new star is born: ${born[0].title}`,
+            tone: 'success',
+            action: { label: 'Open', run: () => setSelectedId(born[0].id) }
+          })
+        } else if (born.length > 1) {
+          toast({ text: `✦ ${born.length} new stars are born`, tone: 'success' })
+        }
+      }
+    } catch (e) {
+      setLoadError((e as Error).message)
+    }
+  }, [toast])
 
   useEffect(() => {
-    window.vault.getSnapshot().then(setSnapshot, (e: Error) => setLoadError(e.message))
-  }, [])
+    reload()
+    return window.vault.onVaultChanged(reload)
+  }, [reload])
+
+  const demo = snapshot?.demo ?? false
+  const demoBlocked = useCallback(() => {
+    toast({ text: 'Demo mode is read-only. Start the app with `vault` to add notes.', tone: 'warning' })
+  }, [toast])
+
+  const openUpload = useCallback(async () => {
+    if (demo) return demoBlocked()
+    const files = await window.vault.pickFiles()
+    if (files.length) setUploadFiles(files)
+  }, [demo, demoBlocked])
+
+  const onDroppedFiles = useCallback(
+    async (paths: string[]) => {
+      if (demo) return demoBlocked()
+      const files = await window.vault.inspectFiles(paths)
+      if (files.length) setUploadFiles(files)
+    },
+    [demo, demoBlocked]
+  )
+
+  const openQuickNote = useCallback(() => (demo ? demoBlocked() : setQuickNoteOpen(true)), [demo, demoBlocked])
+
+  const onImported = useCallback(
+    (results: UploadResult[]) => {
+      const failed = results.filter((r) => !r.ok).length
+      if (failed) toast({ text: `${failed} ${failed === 1 ? 'file' : 'files'} could not be added.`, tone: 'error' })
+    },
+    [toast]
+  )
 
   // Developer helpers used by the screenshot tool (see src/main/devScreenshot.ts).
   useEffect(() => {
     const w = window as unknown as Record<string, unknown>
     w.__selectNote = (id: string) => setSelectedId(id)
-  }, [])
+    w.__dropFiles = onDroppedFiles
+    w.__quickNote = openQuickNote
+  }, [onDroppedFiles, openQuickNote])
 
-  // Keyboard: Esc closes the note, F shows frames per second.
+  // Keyboard: Esc closes the note, F shows fps, Ctrl+N new note, Ctrl+O upload.
+  const modalOpen = !!uploadFiles || quickNoteOpen
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (modalOpen) return
+      const key = e.key.toLowerCase()
+      if (e.ctrlKey && key === 'n') {
+        e.preventDefault()
+        openQuickNote()
+        return
+      }
+      if (e.ctrlKey && key === 'o') {
+        e.preventDefault()
+        openUpload()
+        return
+      }
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
       if (e.key === 'Escape') setSelectedId(null)
-      if (e.key.toLowerCase() === 'f' && !e.ctrlKey && !e.metaKey) setShowFps((v) => !v)
+      if (key === 'f' && !e.ctrlKey && !e.metaKey) setShowFps((v) => !v)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  }, [modalOpen, openQuickNote, openUpload])
 
   // Subject colors are known once the galaxy is built.
   const onReady = useCallback((s: GalaxyScene) => setScene(s), [])
@@ -56,6 +140,7 @@ export function App() {
   return (
     <div className="app">
       <GalaxyView
+        ready={!!snapshot}
         notes={notes}
         subjects={subjects}
         selectedId={selectedId}
@@ -70,14 +155,12 @@ export function App() {
       />
 
       <div className="hud hud--top-left">
-        {snapshot && (
-          <StatsCounter starCount={notes.length} subjects={subjects} colorOf={colorOf} demo={snapshot.demo} />
-        )}
+        {snapshot && <StatsCounter starCount={notes.length} subjects={subjects} colorOf={colorOf} demo={demo} />}
         {showFps && <FpsMeter fps={fps} />}
       </div>
 
       <div className="hud hud--top-right">
-        <CalmToggle calm={calm} onChange={setCalm} />
+        <ActionButtons calm={calm} onCalmChange={setCalm} onUpload={openUpload} onNewNote={openQuickNote} />
       </div>
 
       {snapshot && notes.length <= 1 && !panelOpen && <EmptyHint vaultPath={snapshot.vaultPath} />}
@@ -85,12 +168,32 @@ export function App() {
       {snapshot && selectedId && (
         <NotePanel
           noteId={selectedId}
+          version={version}
           notes={notes}
           subjects={subjects}
           colorOf={colorOf}
-          canOpenFiles={!snapshot.demo}
+          canOpenFiles={!demo}
           onOpenNote={setSelectedId}
           onClose={() => setSelectedId(null)}
+        />
+      )}
+
+      <Toasts toasts={toasts} onDismiss={dismiss} />
+      {!modalOpen && <DropOverlay onFiles={onDroppedFiles} />}
+
+      {uploadFiles && (
+        <UploadDialog
+          candidates={uploadFiles}
+          subjects={subjects}
+          onClose={() => setUploadFiles(null)}
+          onImported={onImported}
+        />
+      )}
+      {quickNoteOpen && (
+        <QuickNote
+          subjects={subjects}
+          onClose={() => setQuickNoteOpen(false)}
+          onSaved={() => undefined /* the galaxy picks up the new note by itself */}
         />
       )}
     </div>

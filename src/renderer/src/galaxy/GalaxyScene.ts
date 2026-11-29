@@ -48,6 +48,10 @@ export class GalaxyScene {
   private calm = false
   private rightInset = 0
   private hasData = false
+  /** Notes already in the galaxy (null before the first load), to spot new ones. */
+  private knownIds: Set<string> | null = null
+  /** Birth time (scene seconds) of stars that are still being born. */
+  private bornAt = new Map<string, number>()
 
   private mouse = { x: 0, y: 0, inside: false }
   private down = { x: 0, y: 0, active: false, moved: false }
@@ -98,8 +102,13 @@ export class GalaxyScene {
 
   // ── Public methods (used by GalaxyView.tsx) ────────────────────────────────
 
-  /** Rebuilds the galaxy from the notes. Call again whenever notes change. */
+  /**
+   * Rebuilds the galaxy from the notes. Call again whenever notes change:
+   * notes that were not there before are born with the star-birth animation.
+   * The first call is the starting galaxy (no births), so only call it once the vault has loaded.
+   */
   setData(notes: NoteMeta[], subjects: SubjectInfo[]): void {
+    this.scheduleBirths(notes)
     const selectedId = this.selected >= 0 ? this.layout?.stars[this.selected]?.id : undefined
     for (const layer of this.layers) {
       this.galaxy.remove(layer.object)
@@ -124,6 +133,10 @@ export class GalaxyScene {
     this.selected = selectedId ? (this.layout.indexById.get(selectedId) ?? -1) : -1
     this.stars.setSelected(this.selected)
     this.links.setSelected(this.selected)
+    for (const [id, time] of this.bornAt) {
+      const index = this.layout.indexById.get(id)
+      if (index !== undefined) this.stars.setBorn(index, time)
+    }
     this.applyCalm()
 
     // Frame the whole galaxy the first time real notes arrive.
@@ -202,6 +215,25 @@ export class GalaxyScene {
     }
   }
 
+  /** Gives every new note a birth time; several new notes are born one after another. */
+  private scheduleBirths(notes: NoteMeta[]): void {
+    const duration = this.birthDuration()
+    for (const [id, time] of this.bornAt) if (this.time - time > duration) this.bornAt.delete(id)
+    if (this.knownIds) {
+      const stagger = this.calm ? 0.08 : this.theme.animation.birthStagger
+      let n = 0
+      for (const note of notes) {
+        if (this.knownIds.has(note.id)) continue
+        this.bornAt.set(note.id, this.time + 0.15 + Math.min(n++, 40) * stagger)
+      }
+    }
+    this.knownIds = new Set(notes.map((n) => n.id))
+  }
+
+  private birthDuration(): number {
+    return this.calm ? this.theme.calm.birthDuration : this.theme.animation.birthDuration
+  }
+
   private flyDuration(): number {
     return this.calm ? this.theme.calm.flyDuration : this.theme.animation.flyDuration
   }
@@ -210,6 +242,7 @@ export class GalaxyScene {
     const twinkle = this.calm ? this.theme.calm.twinkle : this.theme.galaxy.twinkle
     const uniforms = [this.stars?.uniforms, this.background.uniforms]
     for (const u of uniforms) if (u) u.uTwinkle.value = twinkle
+    if (this.stars) this.stars.uniforms.uBirthDuration.value = this.birthDuration()
     for (const layer of this.layers) {
       if (layer instanceof Dust) layer.uniforms.uTwinkle.value = twinkle * 0.6
     }
