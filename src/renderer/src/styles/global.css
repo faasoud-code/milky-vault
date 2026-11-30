@@ -1128,6 +1128,7 @@ button.note-panel__subject:hover .note-panel__edit {
   display: flex;
   align-items: center;
   gap: 6px;
+  white-space: nowrap; /* always one line, also in narrow windows */
   padding: 7px 12px;
   font-size: 12px;
   color: var(--text-dim);

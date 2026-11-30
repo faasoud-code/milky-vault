@@ -25,7 +25,7 @@ with [Obsidian](https://obsidian.md), and versioned with Git so nothing is ever 
 | 🔎 | Instant search (`Ctrl+K`) by words *and* by meaning, fully offline, results light up in the galaxy | ✅ Phase 3 |
 | 🤖 | AI files uploads (subject, tags, summary, related links) and a chat that answers from *your* notes with sources | ✅ Phase 4 |
 | 📊 | Usage tracker: requests, Pro limit windows, what used the most; AI pauses itself at your limit | ✅ Phase 4 |
-| 💳 | Optional Anthropic API backend with a cost tracker and budget | 🔜 Phase 5 |
+| 💳 | Optional Anthropic API backend: costs in dollars, monthly budget with warnings, credit tracking | ✅ Phase 5 |
 | 📚 | Flashcards, quizzes and an investments notebook | 🔜 Phase 6 |
 | ⚙️ | Settings screen and an easy customizing guide | 🔜 Phase 7 |
 
@@ -98,6 +98,15 @@ bill an API account by accident. The app itself writes the notes; Claude only re
 Background work (tagging uploads) uses a light model and runs one task at a time with a pause
 button. Every AI call is logged in `~/.config/milky-vault/app.db` for the usage page. When your
 Pro limit is reached, AI features pause until the reset time Claude Code reports.
+
+**Optional: the Anthropic API.** Add your own API key in Settings (it is checked with Anthropic and
+stored encrypted in your system keychain, never in the vault or Git). You can use the API for
+everything, only for background tasks ("Pro + API"), or just until a Pro limit resets; the app
+offers that switch but never makes it by itself, and switches back to Pro on time. Costs are
+calculated from the token usage the API returns and the prices in
+[`src/main/ai/pricing.ts`](src/main/ai/pricing.ts); set a monthly budget to get warnings at 50%,
+80% and 100% and (optionally) pause the API. An optional Admin key shows Anthropic's own cost
+numbers next to the app's estimate. Your real bill is always on the Anthropic console.
 
 ---
 

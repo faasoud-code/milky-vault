@@ -16,7 +16,13 @@ Python: explain changes simply, keep files small and well named, comment the "wh
   Claude Code backend, locked down with --tools/--restricted/--strict-mcp-config/dontAsk, API keys stripped,
   init event verified). Prompts only in `prompts.ts`. Usage log + background queue + limit pause in
   userData/app.db (appDb.ts: append-only migrations, never drop). Settings in userData/settings.json.
-  Uploads with empty subject go to inbox/ and the tagging task moves them. Phase 5 adds an API provider.
+  Uploads with empty subject go to inbox/ and the tagging task moves them.
+  API backend: apiProvider.ts (@anthropic-ai/sdk, beta messages stream, own read-only tools in vaultTools.ts,
+  server-side fallbacks on Opus/Sonnet), pricing.ts = price table + costUsd, officialCost.ts = Admin cost sync.
+  AiService routes per tier (sourceFor), keeps a limit pause per backend, enforces the budget, and never switches
+  to the paid API by itself (only via the user's "use the API until then" button; returnToProAt switches back).
+  Keys: secrets.ts (Electron safeStorage via GNOME Keyring; never plaintext; renderer only sees "saved" + hint).
+  Startup errors show a dialog (index.ts start()); the data folder is created if missing.
   `FileVault` and `DemoVault` both implement `VaultSource`. Git commands are serialized in `git.ts`.
   The watcher sends `vault:changed`; the renderer reloads the snapshot and new ids get the birth animation.
 - `src/preload/index.ts` - exposes `window.vault` (exactly `VaultApi`). Renderer is sandboxed, no Node.
@@ -52,6 +58,6 @@ Python: explain changes simply, keep files small and well named, comment the "wh
 2. upload + note storage + star-birth animation (+ quick note Ctrl+N, live watcher)  ← done
 3. search (no AI): words + local meaning model  ← done
 4. AI provider layer (Claude Code `claude -p`, Pro plan) + usage tracker + tagging/summaries + chat  ← done
-5. optional Anthropic API backend + dollar cost tracking + budget
+5. optional Anthropic API backend + dollar cost tracking + budget  ← done (not yet tested with a real key)
 6. study tools + investments section
 7. settings screen/theme + CUSTOMIZING.md

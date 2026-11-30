@@ -1,5 +1,6 @@
 // The app's starting point (the Node side). Opens the window and connects it to the vault.
-import { app, BrowserWindow, shell } from 'electron'
+import { app, BrowserWindow, dialog, shell } from 'electron'
+import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { EMBEDDING_MODEL, VAULT_DIR } from './config'
 import { maybeTakeScreenshot } from './devScreenshot'
@@ -109,32 +110,41 @@ if (!app.requestSingleInstanceLock()) {
     mainWindow.focus()
   })
 
-  app.whenReady().then(async () => {
-    let source: VaultSource
-    if (isDemo) {
-      source = new DemoVault()
-    } else {
-      const vault = new FileVault(VAULT_DIR)
-      await vault.init()
-      source = vault
-      startWatching(VAULT_DIR)
-    }
-    handleVaultProtocol(source.writableDir)
-
-    // Search index: ~/.config/milky-vault/index.db (demo mode keeps it in memory only).
-    // MILKY_DATA_DIR lets test runs keep their own index, away from your real one.
-    const userData = app.getPath('userData')
-    const indexDir = process.env.MILKY_DATA_DIR || userData
-    const search = new SearchIndex(
-      openIndexDb(isDemo ? ':memory:' : join(indexDir, 'index.db')),
-      (id) => source.readRaw(id),
-      new LocalEmbedder(EMBEDDING_MODEL, join(userData, 'models')),
-      (status) => mainWindow?.webContents.send(IPC.searchStatus, status)
-    )
-    const ai = setupAi({ dataDir: indexDir, source, search, demo: isDemo, window: () => mainWindow })
-    registerIpc(source, search, ai)
-    createWindow()
+  app.whenReady().then(start).catch((err: Error) => {
+    // Never hang invisibly: say what went wrong, then close.
+    console.error('[startup]', err)
+    dialog.showErrorBox('Milky Vault could not start', `${err.message}\n\nRun "vault --fg" in a terminal to see more details.`)
+    app.exit(1)
   })
 
   app.on('window-all-closed', () => app.quit())
+}
+
+/** Connects the vault, the search index and the AI, then opens the window. */
+async function start(): Promise<void> {
+  let source: VaultSource
+  if (isDemo) {
+    source = new DemoVault()
+  } else {
+    const vault = new FileVault(VAULT_DIR)
+    await vault.init()
+    source = vault
+    startWatching(VAULT_DIR)
+  }
+  handleVaultProtocol(source.writableDir)
+
+  // Search index: ~/.config/milky-vault/index.db (demo mode keeps it in memory only).
+  // MILKY_DATA_DIR lets test runs keep their own index, away from your real one.
+  const userData = app.getPath('userData')
+  const dataDir = process.env.MILKY_DATA_DIR || userData
+  mkdirSync(dataDir, { recursive: true }) // SQLite can't create a database inside a missing folder
+  const search = new SearchIndex(
+    openIndexDb(isDemo ? ':memory:' : join(dataDir, 'index.db')),
+    (id) => source.readRaw(id),
+    new LocalEmbedder(EMBEDDING_MODEL, join(userData, 'models')),
+    (status) => mainWindow?.webContents.send(IPC.searchStatus, status)
+  )
+  const ai = setupAi({ dataDir, source, search, demo: isDemo, window: () => mainWindow })
+  registerIpc(source, search, ai)
+  createWindow()
 }

@@ -5,17 +5,19 @@ import { API_MODEL_IDS, PRO_MODELS, type AiSettings, type AiStatus, type ApiMode
 import { Modal } from '../components/Modal'
 import { KeyField } from './KeyField'
 
+// Kept short so they fit in narrow windows; the help text explains the rest.
 const PRO_LABELS: Record<ProModel, string> = {
-  default: 'Claude Code default (strongest)',
-  opus: 'Opus (strongest, uses limits fastest)',
-  sonnet: 'Sonnet (balanced)',
-  haiku: 'Haiku (light, saves your limits)'
+  default: 'Default (strongest)',
+  opus: 'Opus',
+  sonnet: 'Sonnet',
+  haiku: 'Haiku (saves limits)'
 }
 
+/** Price in dollars per million input / output tokens (from pricing.ts). */
 const API_LABELS: Record<ApiModel, string> = {
-  'claude-opus-5-5': 'Opus 5.5 · $4 / $20 per M tokens',
-  'claude-sonnet-5-5': 'Sonnet 5.5 · $2 / $10 per M tokens',
-  'claude-haiku-5-5': 'Haiku 5.5 · $0.10 / $0.50 per M tokens'
+  'claude-opus-5-5': 'Opus 5.5 · $4/$20',
+  'claude-sonnet-5-5': 'Sonnet 5.5 · $2/$10',
+  'claude-haiku-5-5': 'Haiku 5.5 · $0.10/$0.50'
 }
 
 interface Props {
@@ -108,6 +110,7 @@ export function SettingsDialog({ settings, status, onChange, onStatus, onClose }
 
       <section className="settings-section">
         <h3>Models</h3>
+        <p className="muted small">API prices are dollars per million tokens read / written (about 750,000 words).</p>
         <div className="settings-grid">
           <span />
           <span className="settings-grid__head">Pro plan</span>
