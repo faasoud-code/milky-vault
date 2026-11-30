@@ -26,7 +26,8 @@ with [Obsidian](https://obsidian.md), and versioned with Git so nothing is ever 
 | 🤖 | AI files uploads (subject, tags, summary, related links) and a chat that answers from *your* notes with sources | ✅ Phase 4 |
 | 📊 | Usage tracker: requests, Pro limit windows, what used the most; AI pauses itself at your limit | ✅ Phase 4 |
 | 💳 | Optional Anthropic API backend: costs in dollars, monthly budget with warnings, credit tracking | ✅ Phase 5 |
-| 📚 | Flashcards, quizzes and an investments notebook | 🔜 Phase 6 |
+| 🎓 | Flashcards (saved as notes, spaced review) and quizzes from a note or a whole subject | ✅ Phase 6 |
+| ◈ | Investments notebook: holdings table with cost, value and gain, a note per stock, no advice | ✅ Phase 6 |
 | ⚙️ | Settings screen and an easy customizing guide | 🔜 Phase 7 |
 
 ---
@@ -49,6 +50,8 @@ vault                      # opens the app (first run creates ~/vault)
 |---|---|
 | `Ctrl+K` | Search (by words and by meaning) |
 | `Ctrl+J` | Ask the AI about your notes |
+| `Ctrl+L` | Study: flashcards or a quiz (from the open note, or a whole subject) |
+| **Investments** button | Your holdings and stock notes |
 | Drag files onto the window | Upload them (or press **Upload** / `Ctrl+O`) |
 | `Ctrl+N` | Write a quick note |
 | Drag / scroll | Rotate / zoom the galaxy |
@@ -73,7 +76,11 @@ vault --fg      # run in the terminal and show log messages
 ├── school/
 │   ├── math/            one folder per subject = one spiral arm
 │   └── history/
-├── investments/         notes per stock + holdings
+│       ├── french-revolution.md
+│       └── french-revolution-flashcards.md   a flashcard deck ("question :: answer" lines)
+├── investments/
+│   ├── holdings.md      what you own: a normal Markdown table
+│   └── ASML.md          one note per stock
 └── files/               uploaded originals (PDF, Word, images)
 ```
 
@@ -82,6 +89,12 @@ Obsidian-style `[[wikilinks]]`.
 
 Notes can be in **English, Dutch or German**: search by meaning works across languages
 (an English question finds a Dutch or German note).
+
+Flashcard decks use the same format as Obsidian's *Spaced Repetition* plug-in, so they work there
+too. How well you know each card is stored in the app (not in the note), so the notes stay clean.
+The holdings table can be edited in the app or by hand; the app only rewrites the table itself.
+Prices are typed in by you (nothing is fetched from the internet), and neither the app nor the AI
+gives buy or sell advice.
 
 The search index lives outside the vault in `~/.config/milky-vault/` (`index.db` plus a small
 multilingual model for meaning search, ~130 MB, downloaded once). It is only a cache: delete it
@@ -122,6 +135,8 @@ milky-vault/
 │   │   ├── import/          uploads: PDF/Word text extraction, saving notes and originals
 │   │   ├── search/          SQLite full-text index + local meaning model (no AI costs)
 │   │   ├── ai/              AI provider layer, Claude Code backend, usage log, queue, prompts
+│   │   ├── study/           flashcards (Markdown format, review schedule) and quizzes
+│   │   ├── investments/     the holdings table and stock-note template
 │   │   ├── config.ts        vault location and folder rules
 │   │   └── ipc.ts           what the window is allowed to ask for
 │   ├── preload/             safe bridge: exposes window.vault
@@ -134,6 +149,8 @@ milky-vault/
 │   │   ├── search/          the Ctrl+K search box
 │   │   ├── chat/            the AI chat panel
 │   │   ├── ai/              usage badge, usage page, AI notices
+│   │   ├── study/           study window, flashcard practice, quiz
+│   │   ├── investments/     holdings window
 │   │   ├── settings/        settings window
 │   │   ├── components/      shared pieces (pop-up window, subject picker)
 │   │   ├── theme/           ⭐ theme.ts: every colour, size and speed

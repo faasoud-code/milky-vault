@@ -48,6 +48,16 @@ const api: VaultApi = {
   setAdminKey: (key) => ipcRenderer.invoke(IPC.setAdminKey, key),
   removeKey: (which) => ipcRenderer.invoke(IPC.removeKey, which),
   useApiUntilReset: () => ipcRenderer.invoke(IPC.useApiUntilReset),
+  studyPrepare: (scope, kind, count) => ipcRenderer.invoke(IPC.studyPrepare, scope, kind, count),
+  studyDecks: () => ipcRenderer.invoke(IPC.studyDecks),
+  studyDeck: (id) => ipcRenderer.invoke(IPC.studyDeck, id),
+  studyMakeCards: (requestId, scope, count) => ipcRenderer.invoke(IPC.studyMakeCards, requestId, scope, count),
+  studyQuiz: (requestId, scope, count) => ipcRenderer.invoke(IPC.studyQuiz, requestId, scope, count),
+  studyCancel: (requestId) => ipcRenderer.invoke(IPC.studyCancel, requestId),
+  studyReview: (key, knewIt) => ipcRenderer.invoke(IPC.studyReview, key, knewIt),
+  holdingsGet: () => ipcRenderer.invoke(IPC.holdingsGet),
+  holdingsSave: (holdings) => ipcRenderer.invoke(IPC.holdingsSave, holdings),
+  stockNoteCreate: (ticker, name) => ipcRenderer.invoke(IPC.stockNoteCreate, ticker, name),
   onVaultChanged: (callback) => {
     const listener = () => callback()
     ipcRenderer.on(IPC.vaultChanged, listener)

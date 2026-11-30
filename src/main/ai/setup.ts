@@ -2,6 +2,7 @@
 // cost sync) and answers the window's AI requests. Called once from index.ts.
 import { BrowserWindow, ipcMain } from 'electron'
 import { join } from 'node:path'
+import type { DatabaseSync } from 'node:sqlite'
 import { IPC } from '@shared/api'
 import type { AiSettings, AiSource, ChatTurn } from '@shared/ai'
 import { openAppDb } from '../appDb'
@@ -22,6 +23,10 @@ import { ProProvider } from './proProvider'
 import { tagNote, type TaggingDeps } from './tagging'
 
 export interface AiSetup {
+  /** The AI front desk, for other features (study tools). */
+  service: AiService
+  /** The app's database (usage log, queue, study progress). */
+  db: DatabaseSync
   /** Subject folder for an upload: "" (AI decides) becomes inbox/ while auto-tagging is on. */
   uploadSubject(subject: string): string
   /** A note was saved by the app: queue it for AI tagging (if turned on). */
@@ -183,6 +188,8 @@ export function setupAi(opts: {
   ipcMain.handle(IPC.chatCancel, (_e, requestId: unknown) => chats.get(asString(requestId, 100))?.abort())
 
   return {
+    service: ai,
+    db,
     uploadSubject: (subject) => (!subject.trim() && settings.get().autoTagUploads ? INBOX_DIR : subject),
     noteSaved: (id) => {
       if (settings.get().autoTagUploads && vaultDir) queue.add(id, 'tag')

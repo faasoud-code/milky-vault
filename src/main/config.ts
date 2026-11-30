@@ -50,3 +50,6 @@ export const TAGGING_EXCERPT_CHARS = 6000
 
 /** How many note pieces the chat gets up front (the AI can open more notes itself). */
 export const CHAT_EXCERPTS = 10
+
+/** Most text (characters, ~10,000 tokens) sent to make flashcards or a quiz. A whole subject is cut off here. */
+export const STUDY_MAX_CHARS = 40_000

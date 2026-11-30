@@ -32,7 +32,11 @@ compatible with Obsidian. The Milky Vault desktop app shows it as a 3D galaxy (e
 - \`school/<subject>/\` - class notes, assignments, PDFs summaries, study material.
   One folder per subject, e.g. \`school/math\`, \`school/history\`, \`school/biology\`.
   Deeper folders are fine (\`school/math/chapter-1/\`); the subject is the first two levels.
-- \`investments/\` - one note per stock (e.g. \`investments/AAPL.md\`) and \`investments/holdings.md\`.
+- \`investments/\` - one note per stock (e.g. \`investments/AAPL.md\`) and \`investments/holdings.md\`
+  (a Markdown table: Ticker | Name | Shares | Avg cost | Currency | Last price | Price date;
+  the ticker is a [[wikilink]] to the stock's note; prices are typed in by hand).
+- Flashcard decks are notes tagged \`flashcards\` next to the note they were made from
+  (e.g. \`school/history/french-revolution-flashcards.md\`), one card per line: \`question :: answer\`.
 - \`files/\` - uploaded originals (PDF, .docx, images). Never edit or delete these.
 - Notes directly in the vault root belong to the subject "general".
 - \`CLAUDE.md\` and \`README.md\` describe the vault; they are not notes.

@@ -1,6 +1,8 @@
 // The contract between the window (renderer) and the Node side (main).
 // The renderer calls `window.vault.<method>()`; the preload forwards it over IPC.
 import type { AiEstimate, AiSettings, AiSource, AiStatus, ChatEvent, ChatTurn, TaggingResult, UsageSummary } from './ai'
+import type { Holding, HoldingsFile } from './investments'
+import type { Deck, DeckSummary, Quiz, StudyKind, StudyPrep, StudyScope } from './study'
 import type {
   NewNoteInput,
   NoteContent,
@@ -43,6 +45,16 @@ export const IPC = {
   setAdminKey: 'keys:setAdmin',
   removeKey: 'keys:remove',
   useApiUntilReset: 'ai:useApiUntilReset',
+  studyPrepare: 'study:prepare',
+  studyDecks: 'study:decks',
+  studyDeck: 'study:deck',
+  studyMakeCards: 'study:makeCards',
+  studyQuiz: 'study:quiz',
+  studyCancel: 'study:cancel',
+  studyReview: 'study:review',
+  holdingsGet: 'investments:holdings',
+  holdingsSave: 'investments:saveHoldings',
+  stockNoteCreate: 'investments:stockNote',
   /** Event from main to window: notes were added, changed or removed. */
   vaultChanged: 'vault:changed'
 } as const
@@ -104,6 +116,27 @@ export interface VaultApi {
   removeKey(which: 'api' | 'admin'): Promise<AiStatus>
   /** Pro limit reached: switch to the API until the limit resets (then back to Pro). */
   useApiUntilReset(): Promise<AiStatus>
+
+  // ── Study tools (phase 6) ──
+  /** Size and rough cost before making flashcards or a quiz; also tells if a deck exists already. */
+  studyPrepare(scope: StudyScope, kind: StudyKind, count: number): Promise<StudyPrep>
+  /** Every flashcards deck in the vault, with how many cards are due. */
+  studyDecks(): Promise<DeckSummary[]>
+  studyDeck(id: string): Promise<Deck>
+  /** Makes flashcards with AI (a new deck note, or more cards in the existing one). */
+  studyMakeCards(requestId: string, scope: StudyScope, count: number): Promise<Deck>
+  /** Makes a multiple-choice quiz with AI (not saved). */
+  studyQuiz(requestId: string, scope: StudyScope, count: number): Promise<Quiz>
+  studyCancel(requestId: string): Promise<void>
+  /** Saves your answer to a card: knew it (moves up a box) or not (back to the start). */
+  studyReview(cardKey: string, knewIt: boolean): Promise<{ box: number; due: number }>
+
+  // ── Investments (phase 6): your own records, no prices from the internet, no advice ──
+  holdingsGet(): Promise<HoldingsFile>
+  /** Writes the holdings table into investments/holdings.md (the text around it is kept). */
+  holdingsSave(holdings: Holding[]): Promise<void>
+  /** Makes investments/<TICKER>.md from a template (or returns the existing note). Returns its id. */
+  stockNoteCreate(ticker: string, name: string): Promise<string>
 
   /** Opens an http(s) link in your browser. */
   openExternal(url: string): Promise<void>

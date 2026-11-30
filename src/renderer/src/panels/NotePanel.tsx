@@ -16,13 +16,15 @@ interface Props {
   /** False when the AI can't be used right now (not installed, limit reached...). */
   aiReady: boolean
   onOpenNote(id: string): void
+  /** Opens the study window for this note (or practises it, when the note is a flashcards deck). */
+  onStudy(noteId: string, isDeck: boolean): void
   onClose(): void
   /** Shows a short message at the bottom of the window. */
   notify(text: string, tone?: 'info' | 'success' | 'warning' | 'error'): void
 }
 
 export function NotePanel(props: Props) {
-  const { noteId, version, notes, subjects, colorOf, canEdit, aiReady, onOpenNote, onClose, notify } = props
+  const { noteId, version, notes, subjects, colorOf, canEdit, aiReady, onOpenNote, onStudy, onClose, notify } = props
   const [content, setContent] = useState<NoteContent | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [moving, setMoving] = useState<string | null>(null) // the subject being typed, while changing it
@@ -152,6 +154,15 @@ export function NotePanel(props: Props) {
 
       {canEdit && (
         <footer className="note-panel__footer">
+          {meta.tags.includes('flashcards') ? (
+            <button className="text-button text-button--ai" onClick={() => onStudy(noteId, true)}>
+              🃏 Practise cards
+            </button>
+          ) : (
+            <button className="text-button text-button--ai" onClick={() => onStudy(noteId, false)} title="Flashcards or a quiz from this note">
+              🎓 Study
+            </button>
+          )}
           <button
             className="text-button text-button--ai"
             onClick={tagWithAi}

@@ -12,6 +12,9 @@ export const theme = {
     textDim: 'rgba(232, 236, 255, 0.58)',
     accent: '#a9bcff',
     chartColor: '#6f8dff', // bars in the usage charts (checked for contrast on the dark panels)
+    good: '#8affc8', // right answers, gains
+    bad: '#ff9b9b', // wrong answers, losses, errors
+    warning: '#ffd27a', // "are you sure?" messages
     /** Glass panels: a see-through color plus a blur of what is behind it. */
     panelBackground: 'rgba(12, 16, 34, 0.55)',
     panelBorder: 'rgba(170, 190, 255, 0.14)',

@@ -10,6 +10,8 @@ import { openIndexDb } from './search/db'
 import { LocalEmbedder } from './search/embedder'
 import { SearchIndex } from './search/SearchIndex'
 import { setupAi } from './ai/setup'
+import { setupInvestments } from './investments/setup'
+import { setupStudy } from './study/setup'
 import { chooseKeychain } from './secrets'
 import { DemoVault } from './vault/demo'
 import { commitAll } from './vault/git'
@@ -146,5 +148,7 @@ async function start(): Promise<void> {
   )
   const ai = setupAi({ dataDir, source, search, demo: isDemo, window: () => mainWindow })
   registerIpc(source, search, ai)
+  setupStudy({ ai: ai.service, db: ai.db, source })
+  setupInvestments(source)
   createWindow()
 }

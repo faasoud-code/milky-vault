@@ -1,4 +1,4 @@
-// Top-right buttons: Search, Ask AI, Upload, New note, Calm, Settings.
+// Top-right buttons: Search, Ask AI, Study, Investments, Upload, New note, Calm, Settings.
 import { CalmToggle } from './CalmToggle'
 
 interface Props {
@@ -8,10 +8,13 @@ interface Props {
   onNewNote(): void
   onSearch(): void
   onChat(): void
+  onStudy(): void
+  onInvestments(): void
   onSettings(): void
 }
 
-export function ActionButtons({ calm, onCalmChange, onUpload, onNewNote, onSearch, onChat, onSettings }: Props) {
+export function ActionButtons(props: Props) {
+  const { calm, onCalmChange, onUpload, onNewNote, onSearch, onChat, onStudy, onInvestments, onSettings } = props
   return (
     <div className="actions">
       <button className="glass pill pill--search" onClick={onSearch} title="Search by words and meaning (Ctrl+K)">
@@ -26,6 +29,18 @@ export function ActionButtons({ calm, onCalmChange, onUpload, onNewNote, onSearc
           ✦
         </span>
         <span className="pill__label">Ask AI</span>
+      </button>
+      <button className="glass pill" onClick={onStudy} title="Flashcards and quizzes from your notes (Ctrl+L)">
+        <span className="pill__icon" aria-hidden>
+          🎓
+        </span>
+        <span className="pill__label">Study</span>
+      </button>
+      <button className="glass pill" onClick={onInvestments} title="What you own, and a note per stock">
+        <span className="pill__icon" aria-hidden>
+          ◈
+        </span>
+        <span className="pill__label">Investments</span>
       </button>
       <button className="glass pill" onClick={onUpload} title="Add files (Ctrl+O) — or drag them onto the window">
         <span className="pill__icon" aria-hidden>

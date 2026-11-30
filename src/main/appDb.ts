@@ -32,6 +32,16 @@ const MIGRATIONS = [
     UNIQUE (note_id, task)
   );
   CREATE TABLE kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+  `,
+  // 2: how well you know each flashcard (the cards themselves are notes in the vault)
+  `
+  CREATE TABLE study_cards (
+    card_key TEXT PRIMARY KEY,
+    box INTEGER NOT NULL DEFAULT 0,
+    due INTEGER NOT NULL DEFAULT 0,
+    reviews INTEGER NOT NULL DEFAULT 0,
+    last_review INTEGER
+  );
   `
 ]
 

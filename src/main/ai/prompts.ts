@@ -92,3 +92,82 @@ ${excerpts || '(no matching notes found)'}
 
 ${history ? `Conversation so far:\n${history}\n\n` : ''}Question: ${input.question}`
 }
+
+// ── Study tools: flashcards and quizzes ─────────────────────────────────────
+
+export const STUDY_SYSTEM = `You make study material for a student from their own notes.
+Rules:
+1. Use ONLY facts that are in the notes below. Never add facts from your own knowledge.
+2. Write in the language of the notes (English, Dutch or German). If the notes mix languages,
+   use the language most of the text is in.
+3. Focus on what matters for a test: key facts, definitions, causes and effects, dates, formulas.
+4. Investments notes: ask about facts in the notes only; never about whether to buy, sell or hold.
+Reply only with the requested JSON.`
+
+export const FLASHCARDS_SCHEMA = {
+  type: 'object',
+  properties: {
+    cards: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { front: { type: 'string' }, back: { type: 'string' } },
+        required: ['front', 'back'],
+        additionalProperties: false
+      }
+    }
+  },
+  required: ['cards'],
+  additionalProperties: false
+}
+
+export const QUIZ_SCHEMA = {
+  type: 'object',
+  properties: {
+    questions: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          question: { type: 'string' },
+          choices: { type: 'array', items: { type: 'string' } },
+          answer: { type: 'integer', description: 'Index (0-3) of the right choice' },
+          explanation: { type: 'string' },
+          source: { type: 'integer', description: 'Number of the note the question is based on' }
+        },
+        required: ['question', 'choices', 'answer', 'explanation', 'source'],
+        additionalProperties: false
+      }
+    }
+  },
+  required: ['questions'],
+  additionalProperties: false
+}
+
+/** The notes, numbered so the AI can say which one a question comes from. */
+function numberedNotes(notes: Array<{ title: string; text: string }>): string {
+  return notes.map((n, i) => `<note number="${i + 1}" title="${n.title.replace(/"/g, "'")}">\n${n.text}\n</note>`).join('\n\n')
+}
+
+export function flashcardsPrompt(input: { notes: Array<{ title: string; text: string }>; count: number; existing: string[] }): string {
+  const existing = input.existing.length
+    ? `\nThe deck already has these questions; make DIFFERENT ones:\n${input.existing.map((q) => `- ${q}`).join('\n')}\n`
+    : ''
+  return `${numberedNotes(input.notes)}
+${existing}
+Make ${input.count} flashcards from these notes.
+- front: one short, clear question (one line).
+- back: the answer in a few words or one sentence (one line).
+- One fact per card. No yes/no questions. Don't repeat cards.`
+}
+
+export function quizPrompt(input: { notes: Array<{ title: string; text: string }>; count: number }): string {
+  return `${numberedNotes(input.notes)}
+
+Make a multiple-choice quiz of ${input.count} questions from these notes.
+- choices: exactly 4 answers, one right; the wrong ones believable but clearly wrong according to the notes.
+- answer: the index (0 to 3) of the right choice.
+- explanation: one or two sentences on why it is right, based on the notes.
+- source: the number of the note the question comes from.
+- Mix easy and harder questions, and cover different parts of the notes.`
+}

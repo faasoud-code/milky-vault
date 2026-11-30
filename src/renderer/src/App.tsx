@@ -22,6 +22,8 @@ import { NotePanel } from './panels/NotePanel'
 import { theme } from './theme/theme'
 import { DropOverlay } from './upload/DropOverlay'
 import { SearchPalette } from './search/SearchPalette'
+import { InvestmentsDialog } from './investments/InvestmentsDialog'
+import { StudyDialog, type StudyStart } from './study/StudyDialog'
 import { QuickNote } from './upload/QuickNote'
 import { UploadDialog } from './upload/UploadDialog'
 
@@ -42,6 +44,8 @@ export function App() {
   const [chatOpen, setChatOpen] = usePersistentState('chatOpen', false)
   const [usageOpen, setUsageOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [studyStart, setStudyStart] = useState<StudyStart | null>(null)
+  const [investmentsOpen, setInvestmentsOpen] = useState(false)
   const { toasts, push: toast, dismiss } = useToasts()
   const knownIds = useRef<Set<string> | null>(null)
   const ai = useAi()
@@ -153,10 +157,12 @@ export function App() {
     }
     w.__usage = () => setUsageOpen(true)
     w.__settings = () => setSettingsOpen(true)
+    w.__study = (start: StudyStart = {}) => setStudyStart(start)
+    w.__investments = () => setInvestmentsOpen(true)
   }, [onDroppedFiles, openQuickNote, chat, setChatOpen])
 
-  // Keyboard: Esc closes the note, F shows fps, Ctrl+K search, Ctrl+J chat, Ctrl+N new note, Ctrl+O upload.
-  const modalOpen = !!uploadFiles || quickNoteOpen || searchOpen || usageOpen || settingsOpen
+  // Keyboard: Esc closes the note, F shows fps, Ctrl+K search, Ctrl+J chat, Ctrl+L study, Ctrl+N new note, Ctrl+O upload.
+  const modalOpen = !!uploadFiles || quickNoteOpen || searchOpen || usageOpen || settingsOpen || !!studyStart || investmentsOpen
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (modalOpen) return
@@ -169,6 +175,11 @@ export function App() {
       if (e.ctrlKey && key === 'j') {
         e.preventDefault()
         setChatOpen(!chatOpen)
+        return
+      }
+      if (e.ctrlKey && key === 'l') {
+        e.preventDefault()
+        setStudyStart(selectedId ? { noteId: selectedId } : {})
         return
       }
       if (e.ctrlKey && key === 'n') {
@@ -187,7 +198,7 @@ export function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [modalOpen, openQuickNote, openUpload, chatOpen, setChatOpen])
+  }, [modalOpen, openQuickNote, openUpload, chatOpen, setChatOpen, selectedId])
 
   // Subject colors are known once the galaxy is built.
   const onReady = useCallback((s: GalaxyScene) => setScene(s), [])
@@ -233,6 +244,8 @@ export function App() {
           onNewNote={openQuickNote}
           onSearch={() => setSearchOpen(true)}
           onChat={() => setChatOpen(!chatOpen)}
+          onStudy={() => setStudyStart(selectedId ? { noteId: selectedId } : {})}
+          onInvestments={() => setInvestmentsOpen(true)}
           onSettings={() => setSettingsOpen(true)}
         />
       </div>
@@ -277,6 +290,7 @@ export function App() {
           canEdit={!demo}
           aiReady={ai.ready}
           onOpenNote={setSelectedId}
+          onStudy={(id, isDeck) => setStudyStart(isDeck ? { deckId: id } : { noteId: id })}
           onClose={() => setSelectedId(null)}
           notify={(text, tone) => toast({ text, tone })}
         />
@@ -328,6 +342,31 @@ export function App() {
           onChange={ai.updateSettings}
           onStatus={ai.applyStatus}
           onClose={() => setSettingsOpen(false)}
+        />
+      )}
+      {studyStart && (
+        <StudyDialog
+          start={studyStart}
+          notes={notes}
+          subjects={subjects}
+          aiReady={ai.ready}
+          canEdit={!demo}
+          colorOf={colorOf}
+          onOpenNote={setSelectedId}
+          onClose={() => setStudyStart(null)}
+        />
+      )}
+      {investmentsOpen && (
+        <InvestmentsDialog
+          notes={notes}
+          canEdit={!demo}
+          onOpenNote={setSelectedId}
+          onAskAi={(question) => {
+            setChatOpen(true)
+            chat.ask(question)
+          }}
+          notify={(text, tone) => toast({ text, tone })}
+          onClose={() => setInvestmentsOpen(false)}
         />
       )}
       {quickNoteOpen && (

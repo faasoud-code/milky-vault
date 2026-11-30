@@ -545,7 +545,7 @@ code {
   }
 }
 .modal {
-  max-width: 100%;
+  max-width: calc(100vw - 48px);
   max-height: calc(100vh - 48px);
   display: flex;
   flex-direction: column;
@@ -1580,4 +1580,248 @@ select.field {
 }
 .ai-notice__offer {
   color: var(--text) !important;
+}
+
+/* ── Phase 6: study tools and investments ───────────────── */
+
+.study-working {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 28px 8px;
+  text-align: center;
+}
+.study-existing {
+  margin-top: 6px;
+  color: var(--text);
+}
+.deck-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.deck-list li {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--panel-border);
+  font-size: 13px;
+}
+.deck-list li:last-child {
+  border-bottom: none;
+}
+.deck-list__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Practising flashcards and taking a quiz */
+.practice {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 4px 0 8px;
+}
+.practice__progress {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.flashcard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 220px;
+  padding: 28px;
+  border-radius: var(--radius);
+  border: 1px solid var(--panel-border);
+  background: rgba(255, 255, 255, 0.04);
+  text-align: center;
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 0.2s, background 0.2s;
+}
+.flashcard:hover {
+  border-color: var(--accent);
+}
+.flashcard.is-flipped {
+  background: rgba(169, 188, 255, 0.07);
+}
+.flashcard__side {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.flashcard__front {
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.flashcard__back {
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--accent);
+  animation: fade-in 0.25s ease;
+}
+.practice__answer {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.answer--again:not(:disabled) {
+  border-color: var(--bad);
+  color: var(--bad);
+}
+.answer--knew:not(:disabled) {
+  border-color: var(--good);
+  color: var(--good);
+}
+.study-end {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 20px 0 8px;
+  text-align: center;
+}
+.study-end__big {
+  font-size: 34px;
+  font-weight: 700;
+}
+.study-end__buttons {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+.quiz__question {
+  margin: 4px 0 0;
+  font-size: 17px;
+  line-height: 1.45;
+}
+.quiz__choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.quiz__choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--panel-border);
+  background: rgba(255, 255, 255, 0.04);
+  text-align: left;
+  line-height: 1.4;
+  transition: border-color 0.15s, background 0.15s, opacity 0.15s;
+}
+.quiz__choice:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+.quiz__choice:disabled {
+  cursor: default;
+}
+.quiz__choice kbd {
+  flex: none;
+  font-size: 11px;
+  opacity: 0.6;
+}
+.quiz__choice.is-right {
+  border-color: var(--good);
+  background: rgba(138, 255, 200, 0.1);
+}
+.quiz__choice.is-wrong {
+  border-color: var(--bad);
+  background: rgba(255, 155, 155, 0.1);
+}
+.quiz__choice.is-dim {
+  opacity: 0.45;
+}
+.quiz__explain p {
+  margin: 0 0 8px;
+  line-height: 1.5;
+}
+.quiz-review {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  width: 100%;
+  text-align: left;
+}
+.quiz-review li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 8px 0;
+  border-top: 1px solid var(--panel-border);
+  font-size: 13px;
+}
+.quiz-review__answer {
+  color: var(--good);
+}
+
+/* Holdings table */
+.holdings-scroll {
+  overflow-x: auto;
+}
+.holdings {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.holdings th {
+  padding: 4px 4px 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-align: left;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+.holdings td {
+  padding: 3px 4px;
+  white-space: nowrap;
+}
+.holdings .num {
+  text-align: right;
+}
+.field--cell {
+  padding: 5px 7px;
+  min-width: 0;
+  width: 130px;
+}
+.field--cell.num {
+  width: 74px;
+}
+.field--ticker {
+  width: 84px;
+  font-weight: 600;
+}
+.field--currency {
+  width: 60px;
+  min-width: 0;
+}
+.field:disabled {
+  opacity: 0.7;
+}
+.is-gain {
+  color: var(--good);
+}
+.is-loss {
+  color: var(--bad);
+}
+.holdings-add {
+  margin: 10px 0 4px;
+}
+.holdings-totals {
+  margin-top: 14px;
+}
+.holdings-totals p {
+  margin: 4px 0;
+  font-size: 13px;
 }

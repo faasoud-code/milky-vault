@@ -23,6 +23,10 @@ Python: explain changes simply, keep files small and well named, comment the "wh
   to the paid API by itself (only via the user's "use the API until then" button; returnToProAt switches back).
   Keys: secrets.ts (Electron safeStorage via GNOME Keyring; never plaintext; renderer only sees "saved" + hint).
   Startup errors show a dialog (index.ts start()); the data folder is created if missing.
+  `study/`: flashcard decks = notes tagged `flashcards` (`question :: answer` lines, cards.ts) at
+  `<note>-flashcards.md` / `<subject>/<name>-flashcards.md`; card progress (Leitner boxes) in app.db study_cards,
+  keyed by question hash; quizzes not saved. `investments/`: holdings.md table parse/rewrite (only the table),
+  stock notes `investments/<TICKER>.md`; no prices fetched, no advice.
   `FileVault` and `DemoVault` both implement `VaultSource`. Git commands are serialized in `git.ts`.
   The watcher sends `vault:changed`; the renderer reloads the snapshot and new ids get the birth animation.
 - `src/preload/index.ts` - exposes `window.vault` (exactly `VaultApi`). Renderer is sandboxed, no Node.
@@ -32,7 +36,8 @@ Python: explain changes simply, keep files small and well named, comment the "wh
   - `galaxy/` - engine. `GalaxyScene.ts` (camera, input, loop) composes `layers/*` (each implements `Layer`).
     `layout.ts` is pure math (tested). One shared point shader in `shaders.ts`.
   - `hud/` overlay widgets, `panels/` side panels, `upload/` drop/upload/quick note, `search/` Ctrl+K palette,
-    `chat/` AI chat, `ai/` usage badge/page + notices (useAi hook), `settings/`, `components/` shared UI, `lib/` hooks.
+    `chat/` AI chat, `ai/` usage badge/page + notices (useAi hook), `settings/`, `study/` (StudyDialog, practice, quiz),
+    `investments/` (holdings window), `components/` shared UI, `lib/` hooks.
 - `tests/` - vitest unit tests for pure logic.
 - `scripts/install-launcher.sh` writes `~/.local/bin/vault` + `.desktop` entry; `make-icon.py` makes the icon.
 
@@ -49,7 +54,8 @@ Python: explain changes simply, keep files small and well named, comment the "wh
   `[MILKY_SCREENSHOT_EVAL="__dropFiles([...])" | "__quickNote()" | "window.vault.importFiles([...])"] npx electron .`
   (after `npm run build`). Test against a scratch vault via `MILKY_VAULT_DIR` + `MILKY_DATA_DIR`, never the real
   `~/vault` or `~/.config/milky-vault/index.db`. `__search()` opens the search box; `__chat('question')`,
-  `__usage()`, `__settings()` too. Real AI tests use the user's Pro limits: keep them few and use haiku.
+  `__usage()`, `__settings()`, `__study({noteId|deckId})`, `__investments()` too
+  (the EVAL is one expression: wrap several statements in `(()=>{...})()`; only one app instance can run). Real AI tests use the user's Pro limits: keep them few and use haiku.
   AI unit tests use a FakeProvider and recorded Claude Code output in tests/fixtures/claude-*.
 - Check: `npm test && npm run typecheck && npm run build`.
 
@@ -59,5 +65,5 @@ Python: explain changes simply, keep files small and well named, comment the "wh
 3. search (no AI): words + local meaning model  ← done
 4. AI provider layer (Claude Code `claude -p`, Pro plan) + usage tracker + tagging/summaries + chat  ← done
 5. optional Anthropic API backend + dollar cost tracking + budget  ← done (not yet tested with a real key)
-6. study tools + investments section
+6. study tools + investments section  ← done
 7. settings screen/theme + CUSTOMIZING.md
