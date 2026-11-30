@@ -164,6 +164,7 @@ describe('AiService and the background queue', () => {
     summary = ai.usage.summary('pro')
     expect(summary.today.requests).toBe(2) // failed calls are logged but don't count as requests
     expect(summary.recent[0].ok).toBe(false)
+    db.close() // Windows can't delete the folder afterwards while the database file is still open
   })
 
   it('respects the pause switch', async () => {
