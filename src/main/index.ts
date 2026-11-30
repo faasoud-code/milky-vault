@@ -22,6 +22,11 @@ import { IPC } from '@shared/api'
 
 const isDemo = process.argv.includes('--demo') || process.env.MILKY_DEMO === '1'
 
+// Keep the app's data (settings, usage, look, search index) in a folder called "milky-vault"
+// (Linux: ~/.config/milky-vault, Windows: %APPDATA%\milky-vault), both when started from the code
+// and from the installed app (named "Milky Vault"), so switching between them keeps everything.
+app.setPath('userData', join(app.getPath('appData'), 'milky-vault'))
+
 let mainWindow: BrowserWindow | null = null
 
 function createWindow(): void {
@@ -116,7 +121,10 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(start).catch((err: Error) => {
     // Never hang invisibly: say what went wrong, then close.
     console.error('[startup]', err)
-    dialog.showErrorBox('Milky Vault could not start', `${err.message}\n\nRun "vault --fg" in a terminal to see more details.`)
+    const more = app.isPackaged
+      ? 'If this keeps happening, please send this message to whoever gave you the app.'
+      : 'Run "vault --fg" in a terminal to see more details.'
+    dialog.showErrorBox('Milky Vault could not start', `${err.message}\n\n${more}`)
     app.exit(1)
   })
 

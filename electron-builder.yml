@@ -1,0 +1,55 @@
+# How the installable app is made (with electron-builder):
+#   Linux:   dist/Milky-Vault-<version>.AppImage   (download, make it runnable, double-click)
+#   Windows: dist/Milky-Vault-Setup-<version>.exe  (a normal installer)
+# Built automatically on GitHub when a version tag like v1.0.0 is pushed (.github/workflows/release.yml).
+# Build it yourself (Linux): npm run dist
+
+appId: io.github.faasoud-code.milkyvault
+productName: Milky Vault
+copyright: Copyright © 2026 Fosch
+directories:
+  output: dist
+  buildResources: resources
+
+files:
+  - out/**
+  - resources/**
+  - package.json
+  # The meaning-search engine (onnxruntime) ships files for every system and for Nvidia graphics
+  # cards. The app only needs the plain CPU version for the system it's installed on.
+  - '!**/node_modules/onnxruntime-node/bin/napi-v*/darwin/**'
+  - '!**/node_modules/onnxruntime-node/bin/napi-v*/*/arm64/**'
+  - '!**/node_modules/onnxruntime-node/bin/napi-v*/linux/x64/libonnxruntime_providers_cuda.so'
+  - '!**/node_modules/onnxruntime-node/bin/napi-v*/linux/x64/libonnxruntime_providers_tensorrt.so'
+  # The browser versions of the search library are never used (the app runs it in Node).
+  - '!**/node_modules/onnxruntime-web/**'
+  - '!**/node_modules/@huggingface/transformers/dist/{transformers.js,transformers.min.js,transformers.web.js,transformers.web.min.js,ort-wasm-*}'
+  - '!**/*.map'
+
+# Compiled helper files (search engine, image library) can't run from inside the app archive.
+asarUnpack:
+  - '**/node_modules/onnxruntime-node/**'
+  - '**/node_modules/sharp/**'
+  - '**/node_modules/@img/**'
+
+linux:
+  target: AppImage
+  category: Office
+  icon: resources/icon.png
+  synopsis: Your notes as a living Milky Way
+  files:
+    - '!**/node_modules/onnxruntime-node/bin/napi-v*/win32/**'
+appImage:
+  artifactName: Milky-Vault-${version}.AppImage
+
+win:
+  target: nsis
+  icon: resources/icon.png
+  files:
+    - '!**/node_modules/onnxruntime-node/bin/napi-v*/linux/**'
+nsis:
+  oneClick: false # shows the normal "Next / Install" steps
+  perMachine: false # installs for this user only: no administrator password needed
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  artifactName: Milky-Vault-Setup-${version}.exe

@@ -10,23 +10,29 @@ import { LineSplitter, parseCliLine, type CliEvent, type CliResult, type RateLim
 /** Read-only tools Claude may use when a feature lets it look around the vault. */
 export const READ_ONLY_TOOLS = ['Read', 'Grep', 'Glob']
 
-const INSTALL_HELP =
-  'Claude Code is not installed. Install it in a terminal with:\n  curl -fsSL https://claude.ai/install.sh | bash\nthen log in by running `claude` once.'
+const isWindows = process.platform === 'win32'
+
+const INSTALL_HELP = isWindows
+  ? 'Claude Code is not installed. Install it in PowerShell with:\n  irm https://claude.ai/install.ps1 | iex\nthen log in by running `claude` once. (Claude Code on Windows also needs Git for Windows.)'
+  : 'Claude Code is not installed. Install it in a terminal with:\n  curl -fsSL https://claude.ai/install.sh | bash\nthen log in by running `claude` once.'
 const LOGIN_HELP =
   'Claude Code is installed but not logged in. Open a terminal, run `claude`, and log in with your Claude Pro account.'
 
-/** Finds the `claude` program: on the PATH, or where the installer usually puts it. */
+/**
+ * Finds the `claude` program: on the PATH, or where the installer usually puts it.
+ * On Windows it is `claude.exe` (from the official installer); the app starts it directly,
+ * without a shell, so the instructions it sends are never misread as commands.
+ */
 export function findClaude(): string | null {
   const dirs = [
     ...(process.env.PATH ?? '').split(delimiter),
     join(homedir(), '.local', 'bin'),
     join(homedir(), '.claude', 'local'),
-    '/usr/local/bin',
-    '/usr/bin'
+    ...(isWindows ? [] : ['/usr/local/bin', '/usr/bin'])
   ]
   for (const dir of dirs) {
     if (!dir) continue
-    const candidate = join(dir, 'claude')
+    const candidate = join(dir, isWindows ? 'claude.exe' : 'claude')
     if (existsSync(candidate)) return candidate
   }
   return null

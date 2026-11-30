@@ -14,7 +14,7 @@ export const VAULT_GITIGNORE = `# Obsidian's per-device window layout (changes c
 export const VAULT_README = `# My vault
 
 Plain Markdown notes. Open this folder with any text editor, with Obsidian, or with the
-Milky Vault app (type \`vault\` in a terminal).
+Milky Vault app.
 
 - \`school/<subject>/\` - class notes, assignments, summaries
 - \`investments/\` - notes per stock, and \`holdings.md\` (what I own)

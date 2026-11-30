@@ -43,6 +43,12 @@ Python: explain changes simply, keep files small and well named, comment the "wh
     `investments/` (holdings window), `components/` shared UI, `lib/` hooks.
 - `tests/` - vitest unit tests for pure logic.
 - `scripts/install-launcher.sh` writes `~/.local/bin/vault` + `.desktop` entry; `make-icon.py` makes the icon.
+- Distribution: `electron-builder.yml` (Linux AppImage, Windows NSIS; excludes onnxruntime GPU/other-OS
+  binaries and onnxruntime-web, unpacks native modules). `npm run dist` builds the AppImage locally.
+  GitHub Actions: `checks.yml` (tests on ubuntu + windows on every push), `release.yml` (tag `v*` → build
+  both, `gh release create`). userData is pinned to `<appData>/milky-vault` in index.ts so dev and packaged
+  builds share data. Must work on Windows too: build paths with `join`, note ids always use `/`,
+  Claude Code is `claude.exe` there (claudeCli.ts), never spawn through a shell. Repo is public: no secrets/personal data.
 
 ## Rules
 - The vault must stay plain Markdown readable without the app and Obsidian-compatible

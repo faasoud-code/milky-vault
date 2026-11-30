@@ -1,0 +1,61 @@
+# Makes the downloadable app when a version tag is pushed, e.g.:
+#   git tag v1.0.0 && git push origin v1.0.0
+# Linux builds the .AppImage, Windows builds the Setup .exe, then both go on the GitHub Releases page.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm install -g npm@11.19.1
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-${{ matrix.os }}
+          path: |
+            dist/*.AppImage
+            dist/*.exe
+          if-no-files-found: error
+
+  # One job puts both files on the release page (two jobs doing it at once could make two releases).
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+          merge-multiple: true
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" files/* \
+            --repo "${{ github.repository }}" \
+            --title "Milky Vault ${{ github.ref_name }}" \
+            --notes-file - <<'EOF'
+          ## Download
+
+          - **Windows:** `Milky-Vault-Setup-….exe` → run it. Windows may say *"Windows protected your PC"*
+            (the app isn't signed): click **More info → Run anyway**.
+          - **Linux:** `Milky-Vault-….AppImage` → right-click → Properties → allow running as a program
+            (or `chmod +x Milky-Vault-*.AppImage`), then double-click.
+
+          Your notes go in a `vault` folder in your home folder. See the README for AI setup (optional).
+          EOF

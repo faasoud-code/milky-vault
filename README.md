@@ -34,10 +34,34 @@ with [Obsidian](https://obsidian.md), and versioned with Git so nothing is ever 
 
 ## 🚀 Getting started
 
-**Needs:** Linux, [Node.js](https://nodejs.org) 22 or newer, Git.
+### Install (Windows or Linux)
+
+Download the newest version from the **[Releases page](https://github.com/faasoud-code/milky-vault/releases/latest)**:
+
+| System | File | How |
+|---|---|---|
+| **Windows** 10/11 | `Milky-Vault-Setup-….exe` | Run it. Windows may say *"Windows protected your PC"* because the app isn't signed: click **More info → Run anyway**. |
+| **Linux** | `Milky-Vault-….AppImage` | Right-click → Properties → allow running as a program (or `chmod +x Milky-Vault-*.AppImage`), then double-click. |
+
+On first start the app makes your own vault: a `vault` folder in your home folder
+(`C:\Users\<you>\vault` on Windows, `~/vault` on Linux). Your notes stay on your computer.
+
+**Optional extras**
+- **AI features** (filing uploads, chat, flashcards, quizzes) need your **own** Claude account, either:
+  - a Claude Pro plan + [Claude Code](https://claude.com/claude-code) installed and logged in
+    (Linux: `curl -fsSL https://claude.ai/install.sh | bash` · Windows PowerShell: `irm https://claude.ai/install.ps1 | iex`,
+    which also needs [Git for Windows](https://git-scm.com/download/win)), then run `claude` once to log in; **or**
+  - your own Anthropic API key (Settings → AI; you pay per use).
+
+  Everything else (galaxy, upload, search, investments, look) works without AI.
+- **[Git](https://git-scm.com)** installed = automatic history of every note change. Without it, that's simply off.
+
+### Run from the source code (for developers, Linux)
+
+**Needs:** [Node.js](https://nodejs.org) 22 or newer, Git.
 
 ```bash
-git clone <this repo> milky-vault
+git clone https://github.com/faasoud-code/milky-vault.git
 cd milky-vault
 npm install
 npm run install-launcher   # adds the `vault` command and an app-menu entry
@@ -158,6 +182,8 @@ milky-vault/
 │   └── shared/              types + the main ↔ window contract
 ├── tests/                   unit tests (vitest) + sample PDF/Word files
 ├── scripts/                 launcher installer, icon generator
+├── .github/workflows/       automatic checks (Linux + Windows) and release builds
+├── electron-builder.yml     how the installable app (.AppImage / .exe) is made
 ├── resources/               app icon
 └── docs/images/             screenshots for this page
 ```
@@ -168,6 +194,12 @@ milky-vault/
 | `npm test` | Unit tests |
 | `npm run typecheck` | TypeScript check |
 | `npm run build` | Production build (the `vault` command does this automatically) |
+| `npm run dist` | Makes the Linux `.AppImage` in `dist/` |
+
+**Releasing a new version:** set `"version"` in `package.json`, commit, then
+`git tag v1.2.3 && git push origin v1.2.3`. GitHub builds the Linux and Windows apps and puts them on the
+Releases page ([`.github/workflows/release.yml`](.github/workflows/release.yml)).
+Every push also runs the tests on Linux and Windows ([`checks.yml`](.github/workflows/checks.yml)).
 
 Want a different look? Open **⚙ Settings → 🎨 Look** in the app, or read
 [**CUSTOMIZING.md**](CUSTOMIZING.md) for everything else (defaults in

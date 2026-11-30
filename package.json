@@ -1,8 +1,11 @@
 {
   "name": "milky-vault",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "A personal knowledge vault shown as a living Milky Way.",
+  "author": "Fosch",
+  "homepage": "https://github.com/faasoud-code/milky-vault",
+  "desktopName": "milky-vault.desktop",
   "main": "out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
@@ -10,7 +13,8 @@
     "start": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "test": "vitest run",
-    "install-launcher": "bash scripts/install-launcher.sh"
+    "install-launcher": "bash scripts/install-launcher.sh",
+    "dist": "npm run build && electron-builder --publish never"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.8.0",
@@ -35,9 +39,15 @@
     "@types/turndown": "5.0.6",
     "@vitejs/plugin-react": "6.3.0",
     "electron": "45.3.2",
+    "electron-builder": "26.18.0",
     "electron-vite": "6.0.0",
     "typescript": "7.0.2",
     "vite": "8.3.8",
     "vitest": "5.1.0"
+  },
+  "allowScripts": {
+    "electron-winstaller": false,
+    "onnxruntime-node": false,
+    "protobufjs": false
   }
 }
