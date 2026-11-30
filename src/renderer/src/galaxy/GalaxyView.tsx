@@ -1,10 +1,12 @@
 // React wrapper around the 3D engine (GalaxyScene) plus the little hover label.
 import { useEffect, useRef, useState } from 'react'
 import type { NoteMeta, SubjectInfo } from '@shared/types'
-import { theme } from '../theme/theme'
+import type { Theme } from '../theme/theme'
 import { GalaxyScene } from './GalaxyScene'
 
 interface Props {
+  /** Colors, sizes and speeds (the defaults from theme.ts plus your Settings → Look changes). */
+  theme: Theme
   /** False until the vault has loaded (the galaxy waits, so the first notes are not "born"). */
   ready: boolean
   notes: NoteMeta[]
@@ -23,6 +25,7 @@ interface Props {
 }
 
 export function GalaxyView({
+  theme,
   ready,
   notes,
   subjects,
@@ -43,10 +46,11 @@ export function GalaxyView({
   callbacks.current = { onSelect, onFps, onReady }
   notesRef.current = notes
   const [hoverId, setHoverId] = useState<string | null>(null)
+  const themeRef = useRef(theme)
 
-  // Create the engine once.
+  // Create the engine once (with the theme at that moment; later changes go through setTheme).
   useEffect(() => {
-    const scene = new GalaxyScene(containerRef.current!, theme, {
+    const scene = new GalaxyScene(containerRef.current!, themeRef.current, {
       onHoverChange: setHoverId,
       onHoverMove: (pos) => {
         const el = labelRef.current
@@ -70,6 +74,17 @@ export function GalaxyView({
     sceneRef.current.setData(notes, subjects)
     callbacks.current.onReady?.(sceneRef.current)
   }, [ready, notes, subjects])
+
+  // A new look: rebuild the galaxy, waiting a moment so dragging a slider stays smooth.
+  useEffect(() => {
+    if (theme === themeRef.current) return
+    const timer = setTimeout(() => {
+      themeRef.current = theme
+      sceneRef.current?.setTheme(theme)
+      if (sceneRef.current) callbacks.current.onReady?.(sceneRef.current) // subject colors may have changed
+    }, 120)
+    return () => clearTimeout(timer)
+  }, [theme])
 
   useEffect(() => sceneRef.current?.select(selectedId), [selectedId])
   useEffect(() => sceneRef.current?.setCalm(calm), [calm])

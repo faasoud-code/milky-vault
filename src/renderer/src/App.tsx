@@ -1,6 +1,7 @@
 // The whole window: the galaxy in the back, small glass panels on top.
 // Each piece is its own component, so features can be added or removed easily.
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { LookSettings } from '@shared/look'
 import type { UploadCandidate, UploadResult, VaultSnapshot } from '@shared/types'
 import { AiNotice } from './ai/AiNotice'
 import { UsageBadge } from './ai/UsageBadge'
@@ -9,7 +10,7 @@ import { useAi } from './ai/useAi'
 import { ChatPanel } from './chat/ChatPanel'
 import { useChat } from './chat/useChat'
 import type { GalaxyScene } from './galaxy/GalaxyScene'
-import { SettingsDialog } from './settings/SettingsDialog'
+import { SettingsDialog, type SettingsTab } from './settings/SettingsDialog'
 import { GalaxyView } from './galaxy/GalaxyView'
 import { ActionButtons } from './hud/ActionButtons'
 import { EmptyHint } from './hud/EmptyHint'
@@ -19,7 +20,8 @@ import { Toasts } from './hud/Toasts'
 import { useToasts } from './lib/toasts'
 import { usePersistentState } from './lib/usePersistentState'
 import { NotePanel } from './panels/NotePanel'
-import { theme } from './theme/theme'
+import { applyTheme } from './theme/applyTheme'
+import { buildTheme } from './theme/look'
 import { DropOverlay } from './upload/DropOverlay'
 import { SearchPalette } from './search/SearchPalette'
 import { InvestmentsDialog } from './investments/InvestmentsDialog'
@@ -27,7 +29,18 @@ import { StudyDialog, type StudyStart } from './study/StudyDialog'
 import { QuickNote } from './upload/QuickNote'
 import { UploadDialog } from './upload/UploadDialog'
 
-export function App() {
+export function App({ initialLook }: { initialLook: LookSettings }) {
+  // Your look (Settings → Look) on top of theme.ts. Changes show at once and are saved shortly after.
+  const [look, setLook] = useState(initialLook)
+  const activeTheme = useMemo(() => buildTheme(look), [look])
+  useEffect(() => applyTheme(activeTheme), [activeTheme])
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const changeLook = useCallback((next: LookSettings) => {
+    setLook(next)
+    clearTimeout(saveTimer.current)
+    saveTimer.current = setTimeout(() => window.vault.lookSave(next).catch(() => undefined), 400)
+  }, [])
+
   const [snapshot, setSnapshot] = useState<VaultSnapshot | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   /** Goes up every time the vault changes, so open panels can reload. */
@@ -43,7 +56,8 @@ export function App() {
   const [markedIds, setMarkedIds] = useState<string[]>([])
   const [chatOpen, setChatOpen] = usePersistentState('chatOpen', false)
   const [usageOpen, setUsageOpen] = useState(false)
-  const [settingsOpen, setSettingsOpen] = useState(false)
+  /** Which settings tab is open, or null. */
+  const [settingsOpen, setSettingsOpen] = useState<SettingsTab | null>(null)
   const [studyStart, setStudyStart] = useState<StudyStart | null>(null)
   const [investmentsOpen, setInvestmentsOpen] = useState(false)
   const { toasts, push: toast, dismiss } = useToasts()
@@ -156,13 +170,13 @@ export function App() {
       if (q) chat.ask(q)
     }
     w.__usage = () => setUsageOpen(true)
-    w.__settings = () => setSettingsOpen(true)
+    w.__settings = (tab: SettingsTab = 'ai') => setSettingsOpen(tab)
     w.__study = (start: StudyStart = {}) => setStudyStart(start)
     w.__investments = () => setInvestmentsOpen(true)
   }, [onDroppedFiles, openQuickNote, chat, setChatOpen])
 
   // Keyboard: Esc closes the note, F shows fps, Ctrl+K search, Ctrl+J chat, Ctrl+L study, Ctrl+N new note, Ctrl+O upload.
-  const modalOpen = !!uploadFiles || quickNoteOpen || searchOpen || usageOpen || settingsOpen || !!studyStart || investmentsOpen
+  const modalOpen = !!uploadFiles || quickNoteOpen || searchOpen || usageOpen || !!settingsOpen || !!studyStart || investmentsOpen
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (modalOpen) return
@@ -201,20 +215,26 @@ export function App() {
   }, [modalOpen, openQuickNote, openUpload, chatOpen, setChatOpen, selectedId])
 
   // Subject colors are known once the galaxy is built.
-  const onReady = useCallback((s: GalaxyScene) => setScene(s), [])
-  const colorOf = useCallback((id: string) => scene?.colorOf(id) ?? '#ffffff', [scene])
+  // (colorVersion goes up when the galaxy is rebuilt, so the legend picks up new subject colors.)
+  const [colorVersion, setColorVersion] = useState(0)
+  const onReady = useCallback((s: GalaxyScene) => {
+    setScene(s)
+    setColorVersion((v) => v + 1)
+  }, [])
+  const colorOf = useCallback((id: string) => scene?.colorOf(id) ?? '#ffffff', [scene, colorVersion])
 
   if (loadError) return <div className="fatal glass">Could not read the vault: {loadError}</div>
 
   const notes = snapshot?.notes ?? []
   const subjects = snapshot?.subjects ?? []
   const panelOpen = !!selectedId
-  const inset = panelOpen ? theme.ui.noteWidth + 32 : 0
-  const leftInset = chatOpen ? theme.ui.chatWidth + 32 : 0
+  const inset = panelOpen ? activeTheme.ui.noteWidth + 32 : 0
+  const leftInset = chatOpen ? activeTheme.ui.chatWidth + 32 : 0
 
   return (
     <div className="app">
       <GalaxyView
+        theme={activeTheme}
         ready={!!snapshot}
         notes={notes}
         subjects={subjects}
@@ -246,7 +266,7 @@ export function App() {
           onChat={() => setChatOpen(!chatOpen)}
           onStudy={() => setStudyStart(selectedId ? { noteId: selectedId } : {})}
           onInvestments={() => setInvestmentsOpen(true)}
-          onSettings={() => setSettingsOpen(true)}
+          onSettings={() => setSettingsOpen('ai')}
         />
       </div>
 
@@ -330,18 +350,24 @@ export function App() {
           onUpdateSettings={ai.updateSettings}
           onOpenSettings={() => {
             setUsageOpen(false)
-            setSettingsOpen(true)
+            setSettingsOpen('ai')
           }}
           onClose={() => setUsageOpen(false)}
         />
       )}
       {settingsOpen && ai.settings && (
         <SettingsDialog
+          tab={settingsOpen}
+          onTab={setSettingsOpen}
           settings={ai.settings}
           status={ai.status}
           onChange={ai.updateSettings}
           onStatus={ai.applyStatus}
-          onClose={() => setSettingsOpen(false)}
+          look={look}
+          onLookChange={changeLook}
+          subjects={subjects}
+          colorOf={colorOf}
+          onClose={() => setSettingsOpen(null)}
         />
       )}
       {studyStart && (

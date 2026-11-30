@@ -55,6 +55,8 @@ export class GalaxyScene {
   private bornAt = new Map<string, number>()
   /** Notes whose stars are lit up (search results). */
   private markedIds: string[] = []
+  /** The notes last shown, so a theme change can rebuild the galaxy. */
+  private lastData: { notes: NoteMeta[]; subjects: SubjectInfo[] } | null = null
 
   private mouse = { x: 0, y: 0, inside: false }
   private down = { x: 0, y: 0, active: false, moved: false }
@@ -111,6 +113,7 @@ export class GalaxyScene {
    * The first call is the starting galaxy (no births), so only call it once the vault has loaded.
    */
   setData(notes: NoteMeta[], subjects: SubjectInfo[]): void {
+    this.lastData = { notes, subjects }
     this.scheduleBirths(notes)
     const selectedId = this.selected >= 0 ? this.layout?.stars[this.selected]?.id : undefined
     for (const layer of this.layers) {
@@ -148,6 +151,20 @@ export class GalaxyScene {
       this.hasData = true
       this.resetView(true)
     }
+  }
+
+  /**
+   * Switches to a new theme (Settings → Look) and rebuilds the galaxy with it.
+   * The camera stays where it is, and no stars are "born" again.
+   */
+  setTheme(theme: Theme): void {
+    this.theme = theme
+    this.renderer.setClearColor(theme.galaxy.background)
+    this.scene.remove(this.background.object)
+    this.background.dispose()
+    this.background = new BackgroundStars(theme)
+    this.scene.add(this.background.object)
+    if (this.lastData) this.setData(this.lastData.notes, this.lastData.subjects)
   }
 
   /** Color of a subject as used in the galaxy (for the legend). */

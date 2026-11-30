@@ -28,7 +28,7 @@ with [Obsidian](https://obsidian.md), and versioned with Git so nothing is ever 
 | 💳 | Optional Anthropic API backend: costs in dollars, monthly budget with warnings, credit tracking | ✅ Phase 5 |
 | 🎓 | Flashcards (saved as notes, spaced review) and quizzes from a note or a whole subject | ✅ Phase 6 |
 | ◈ | Investments notebook: holdings table with cost, value and gain, a note per stock, no advice | ✅ Phase 6 |
-| ⚙️ | Settings screen and an easy customizing guide | 🔜 Phase 7 |
+| 🎨 | Settings → Look: styles, colors, glow, shape and speeds, a color per subject, all live | ✅ Phase 7 |
 
 ---
 
@@ -151,9 +151,9 @@ milky-vault/
 │   │   ├── ai/              usage badge, usage page, AI notices
 │   │   ├── study/           study window, flashcard practice, quiz
 │   │   ├── investments/     holdings window
-│   │   ├── settings/        settings window
+│   │   ├── settings/        settings window: AI tab and Look tab
 │   │   ├── components/      shared pieces (pop-up window, subject picker)
-│   │   ├── theme/           ⭐ theme.ts: every colour, size and speed
+│   │   ├── theme/           ⭐ theme.ts: every default colour, size and speed; look.ts: the Look sliders
 │   │   └── styles/          CSS (uses the theme's variables)
 │   └── shared/              types + the main ↔ window contract
 ├── tests/                   unit tests (vitest) + sample PDF/Word files
@@ -169,5 +169,6 @@ milky-vault/
 | `npm run typecheck` | TypeScript check |
 | `npm run build` | Production build (the `vault` command does this automatically) |
 
-Want a different look? Everything visual lives in
-[`src/renderer/src/theme/theme.ts`](src/renderer/src/theme/theme.ts).
+Want a different look? Open **⚙ Settings → 🎨 Look** in the app, or read
+[**CUSTOMIZING.md**](CUSTOMIZING.md) for everything else (defaults in
+[`theme.ts`](src/renderer/src/theme/theme.ts), AI instructions, folder rules).

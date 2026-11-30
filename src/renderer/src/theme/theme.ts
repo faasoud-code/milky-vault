@@ -16,7 +16,8 @@ export const theme = {
     bad: '#ff9b9b', // wrong answers, losses, errors
     warning: '#ffd27a', // "are you sure?" messages
     /** Glass panels: a see-through color plus a blur of what is behind it. */
-    panelBackground: 'rgba(12, 16, 34, 0.55)',
+    panelColor: '#0c1022',
+    panelOpacity: 0.55, // 0 = fully see-through, 1 = solid
     panelBorder: 'rgba(170, 190, 255, 0.14)',
     panelBlur: 18, // px
     radius: 14, // px, how round the panel corners are

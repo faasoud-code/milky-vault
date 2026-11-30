@@ -13,7 +13,7 @@ export function applyTheme(t: Theme): void {
     '--good': t.ui.good,
     '--bad': t.ui.bad,
     '--warning': t.ui.warning,
-    '--panel-bg': t.ui.panelBackground,
+    '--panel-bg': withOpacity(t.ui.panelColor, t.ui.panelOpacity),
     '--panel-border': t.ui.panelBorder,
     '--panel-blur': `${t.ui.panelBlur}px`,
     '--radius': `${t.ui.radius}px`,
@@ -23,6 +23,12 @@ export function applyTheme(t: Theme): void {
   }
   const root = document.documentElement
   for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v)
+}
+
+/** "#0c1022" + 0.55 -> "rgba(12, 16, 34, 0.55)" */
+export function withOpacity(hex: string, opacity: number): string {
+  const n = parseInt(hex.slice(1), 16)
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${opacity})`
 }
 
 /**

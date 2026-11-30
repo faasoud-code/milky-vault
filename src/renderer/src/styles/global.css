@@ -1825,3 +1825,107 @@ select.field {
   margin: 4px 0;
   font-size: 13px;
 }
+
+/* ── Phase 7: settings tabs and the Look panel ──────────── */
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 16px;
+  padding: 3px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.04);
+}
+.tab {
+  flex: 1;
+  padding: 7px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--text-dim);
+  transition: background 0.15s, color 0.15s;
+}
+.tab:hover {
+  color: var(--text);
+}
+.tab.is-on {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.09);
+}
+.preset-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.preset-row .choice {
+  text-align: left;
+}
+.look-colors {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px 20px;
+}
+.look-sliders {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.look-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+  font-size: 13px;
+}
+.look-field__label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.look-reset {
+  font-size: 13px;
+  color: var(--accent);
+  padding: 0 2px;
+}
+.look-field__range {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  width: 260px;
+}
+.look-field__range input {
+  flex: 1;
+  accent-color: var(--accent);
+}
+.look-field__value {
+  width: 46px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim);
+}
+.look-field input[type='color'] {
+  width: 44px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--panel-border);
+  border-radius: 7px;
+  background: none;
+  cursor: pointer;
+}
+.look-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 4px;
+}
+@media (max-width: 760px) {
+  .preset-row {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .look-colors {
+    grid-template-columns: 1fr;
+  }
+}

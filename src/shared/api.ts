@@ -2,6 +2,7 @@
 // The renderer calls `window.vault.<method>()`; the preload forwards it over IPC.
 import type { AiEstimate, AiSettings, AiSource, AiStatus, ChatEvent, ChatTurn, TaggingResult, UsageSummary } from './ai'
 import type { Holding, HoldingsFile } from './investments'
+import type { LookSettings } from './look'
 import type { Deck, DeckSummary, Quiz, StudyKind, StudyPrep, StudyScope } from './study'
 import type {
   NewNoteInput,
@@ -55,6 +56,8 @@ export const IPC = {
   holdingsGet: 'investments:holdings',
   holdingsSave: 'investments:saveHoldings',
   stockNoteCreate: 'investments:stockNote',
+  lookGet: 'look:get',
+  lookSave: 'look:save',
   /** Event from main to window: notes were added, changed or removed. */
   vaultChanged: 'vault:changed'
 } as const
@@ -137,6 +140,11 @@ export interface VaultApi {
   holdingsSave(holdings: Holding[]): Promise<void>
   /** Makes investments/<TICKER>.md from a template (or returns the existing note). Returns its id. */
   stockNoteCreate(ticker: string, name: string): Promise<string>
+
+  // ── Look (phase 7) ──
+  /** Your changes to colors, glow and speeds (empty = the defaults in theme.ts). */
+  lookGet(): Promise<LookSettings>
+  lookSave(look: LookSettings): Promise<LookSettings>
 
   /** Opens an http(s) link in your browser. */
   openExternal(url: string): Promise<void>

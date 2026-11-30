@@ -31,8 +31,11 @@ Python: explain changes simply, keep files small and well named, comment the "wh
   The watcher sends `vault:changed`; the renderer reloads the snapshot and new ids get the birth animation.
 - `src/preload/index.ts` - exposes `window.vault` (exactly `VaultApi`). Renderer is sandboxed, no Node.
 - `src/renderer/src/`
-  - `theme/theme.ts` - THE single place for colors, fonts, glow, speeds. Never hard-code style values elsewhere;
-    UI values reach CSS as variables via `applyTheme.ts`.
+  - `theme/theme.ts` - THE single place for default colors, fonts, glow, speeds. Never hard-code style values elsewhere;
+    UI values reach CSS as variables via `applyTheme.ts`. `theme/look.ts`: Settings → Look fields (LOOK_GROUPS,
+    paths into theme.ts), PRESETS, `buildTheme(look)` = defaults + user changes. The user's changes live in
+    userData/look.json (main/look.ts, sanitized by shared/look.ts), loaded before first render (main.tsx);
+    `GalaxyScene.setTheme()` rebuilds layers live without moving the camera. See CUSTOMIZING.md.
   - `galaxy/` - engine. `GalaxyScene.ts` (camera, input, loop) composes `layers/*` (each implements `Layer`).
     `layout.ts` is pure math (tested). One shared point shader in `shaders.ts`.
   - `hud/` overlay widgets, `panels/` side panels, `upload/` drop/upload/quick note, `search/` Ctrl+K palette,
@@ -54,7 +57,7 @@ Python: explain changes simply, keep files small and well named, comment the "wh
   `[MILKY_SCREENSHOT_EVAL="__dropFiles([...])" | "__quickNote()" | "window.vault.importFiles([...])"] npx electron .`
   (after `npm run build`). Test against a scratch vault via `MILKY_VAULT_DIR` + `MILKY_DATA_DIR`, never the real
   `~/vault` or `~/.config/milky-vault/index.db`. `__search()` opens the search box; `__chat('question')`,
-  `__usage()`, `__settings()`, `__study({noteId|deckId})`, `__investments()` too
+  `__usage()`, `__settings('ai'|'look')`, `__study({noteId|deckId})`, `__investments()` too
   (the EVAL is one expression: wrap several statements in `(()=>{...})()`; only one app instance can run). Real AI tests use the user's Pro limits: keep them few and use haiku.
   AI unit tests use a FakeProvider and recorded Claude Code output in tests/fixtures/claude-*.
 - Check: `npm test && npm run typecheck && npm run build`.
@@ -66,4 +69,4 @@ Python: explain changes simply, keep files small and well named, comment the "wh
 4. AI provider layer (Claude Code `claude -p`, Pro plan) + usage tracker + tagging/summaries + chat  ← done
 5. optional Anthropic API backend + dollar cost tracking + budget  ← done (not yet tested with a real key)
 6. study tools + investments section  ← done
-7. settings screen/theme + CUSTOMIZING.md
+7. settings screen/theme + CUSTOMIZING.md  ← done

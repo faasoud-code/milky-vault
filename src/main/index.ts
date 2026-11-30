@@ -11,6 +11,7 @@ import { LocalEmbedder } from './search/embedder'
 import { SearchIndex } from './search/SearchIndex'
 import { setupAi } from './ai/setup'
 import { setupInvestments } from './investments/setup'
+import { setupLook } from './look'
 import { setupStudy } from './study/setup'
 import { chooseKeychain } from './secrets'
 import { DemoVault } from './vault/demo'
@@ -150,5 +151,6 @@ async function start(): Promise<void> {
   registerIpc(source, search, ai)
   setupStudy({ ai: ai.service, db: ai.db, source })
   setupInvestments(source)
+  setupLook(dataDir)
   createWindow()
 }

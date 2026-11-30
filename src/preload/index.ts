@@ -58,6 +58,8 @@ const api: VaultApi = {
   holdingsGet: () => ipcRenderer.invoke(IPC.holdingsGet),
   holdingsSave: (holdings) => ipcRenderer.invoke(IPC.holdingsSave, holdings),
   stockNoteCreate: (ticker, name) => ipcRenderer.invoke(IPC.stockNoteCreate, ticker, name),
+  lookGet: () => ipcRenderer.invoke(IPC.lookGet),
+  lookSave: (look) => ipcRenderer.invoke(IPC.lookSave, look),
   onVaultChanged: (callback) => {
     const listener = () => callback()
     ipcRenderer.on(IPC.vaultChanged, listener)
